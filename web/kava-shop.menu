@@ -1,0 +1,33 @@
+CATEGORY HOUSE KRATOM TEA
+  ADD Creamer COSTS .50
+  ADD Flavor Shot COSTS .50 EACH
+  ITEM House Tea
+    SIZE 12oz COSTS 6.00
+    SIZE 20oz COSTS 8.00
+  ITEM Gold Reserve Tea
+    SIZE 12oz COSTS 7.00
+    SIZE 20oz COSTS 10.00
+
+CATEGORY KAVA BOWLS
+  ITEM Traditional Kava Bowl COSTS 8.00
+  ITEM Kava Shell COSTS 4
+  ITEM Kava Colada COSTS 9.00
+    ADD Extra Coconut COSTS .50
+
+CATEGORY COFFEE DRINKS
+  ADD Flavor Shot COSTS .50 EACH
+  ADD Oat Milk COSTS .50
+  ITEM Drip Coffee
+    SIZE 12oz COSTS 3.00
+    SIZE 16oz COSTS 3.75
+  ITEM Latte
+    SIZE 12oz COSTS 4.50
+    SIZE 16oz COSTS 5.25
+  ITEM Cold Brew
+    SIZE 12oz COSTS 4.00
+    SIZE 20oz COSTS 5.00
+
+CATEGORY SODAS
+  ITEM Mexican Coke COSTS 3.50
+  ITEM Ginger Beer COSTS 3.50
+  ITEM Sparkling Water COSTS 2

@@ -1,0 +1,22 @@
+# small-biz
+
+A point-of-sale for a small kava shop, starting with recording orders. It's a
+touch-screen app drawn on one canvas, in plain JavaScript with no build step,
+served by a small Go server that embeds `web/`.
+
+The code here was written by AI coding agents (Claude), with human supervision.
+
+- `web/kava-shop.menu`: the menu, in the language described in [docs/MENU.md](docs/MENU.md).
+- `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
+- `web/app.js`: the canvas UI. Categories and items are on the left. The running order
+  is always on the right, so a cashier sees every line before recording the order.
+- `main.go`: the server.
+
+Orders live in memory only, for one customer, until persistence is added.
+
+The scripts are [Shale](https://github.com/showell/shale), run from the repo root:
+
+- `shale scripts/check.shale` after every edit: the menu and order tests under node,
+  a syntax check of the page script, and gofmt and vet.
+- `shale scripts/deploy.shale` runs the checks, builds the server into `live/` (not in
+  git), and swaps it in on port 9302 (`port=` for another).
