@@ -1,0 +1,61 @@
+import { spawn } from "node:child_process";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [chrome, url, out, ...clicks] = process.argv.slice(2);
+const port = 9333;
+const profile = mkdtempSync(join(tmpdir(), "small-biz-shot-"));
+const browser = spawn(chrome, ["--headless", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`,
+  `--user-data-dir=${profile}`, "--window-size=1280,800", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function target() {
+  for (let i = 0; i < 50; i += 1) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = list.find((t) => t.type === "page");
+      if (page) return page.webSocketDebuggerUrl;
+    } catch {}
+    await sleep(100);
+  }
+  throw new Error("chrome did not start");
+}
+
+const ws = new WebSocket(await target());
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let next = 1;
+const waiting = new Map();
+ws.addEventListener("message", (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && waiting.has(m.id)) {
+    waiting.get(m.id)(m);
+    waiting.delete(m.id);
+  }
+});
+function send(method, params = {}) {
+  const id = next++;
+  ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((r) => waiting.set(id, r));
+}
+
+try {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url });
+  await sleep(1500);
+  for (const c of clicks) {
+    const [x, y] = c.split(",").map(Number);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    await sleep(80);
+  }
+  const shot = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(out, Buffer.from(shot.result.data, "base64"));
+  console.log(`wrote ${out} after ${clicks.length} clicks`);
+} finally {
+  ws.close();
+  const exited = new Promise((r) => browser.once("exit", r));
+  browser.kill();
+  await exited;
+  rmSync(profile, { recursive: true, force: true });
+}

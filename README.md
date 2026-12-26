@@ -20,3 +20,5 @@ The scripts are [Shale](https://github.com/showell/shale), run from the repo roo
   a syntax check of the page script, and gofmt and vet.
 - `shale scripts/deploy.shale` runs the checks, builds the server into `live/` (not in
   git), and swaps it in on port 9302 (`port=` for another).
+- `shale scripts/screenshot.shale` shows the live page in headless Chromium, after
+  optional clicks, as a PNG under `live/shots/`.

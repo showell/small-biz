@@ -1,0 +1,22 @@
+-- screenshot.shale: shows the live page in headless Chromium, after an
+-- optional list of clicks, as a PNG under live/shots/. test/shot.mjs drives
+-- the browser (Chrome for Testing's chrome-headless-shell, under the tools
+-- mount) over its DevTools socket, at 1280x800.
+--
+--   shale scripts/screenshot.shale
+--   ... name=order clicks=206,162/134,755   clicks as x,y pairs, / between
+--   ... port=9302
+
+local CHROME = "tools:chrome-headless-shell-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell"
+local name = arg("name", "page")
+local clicks = arg("clicks", "")
+local port = arg("port", "9302")
+if not exists(CHROME) then fail("screenshot: no browser at " .. CHROME) end
+mkdir("live/shots")
+local out = real("live/shots") .. "/" .. name .. ".png"
+local argv = {"node", "test/shot.mjs", real(CHROME), "http://127.0.0.1:" .. port .. "/", out}
+if clicks ~= "" then
+  for c in split(clicks, "/") do push(argv, c) end
+end
+local o = must(run(argv, {timeout_ms = 60000, whole = 100000, want = "node: test/shot.mjs drives the page in headless Chromium"}))
+print(trim(o.out))
