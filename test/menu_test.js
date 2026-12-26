@@ -8,7 +8,7 @@ import { newLine, miscItem, lineName, linePennies, orderPennies, setCount, forma
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
 assert.deepEqual(menu.categories.map((c) => [c.name, c.row, !!c.fake]), [
   ["KAVA", 0, false], ["HOUSE KRATOM TEA", 0, false], ["HOUSE MIXED DRINKS", 0, false], ["SHOTS", 0, false],
-  ["SELTZERS", 1, false], ["BY THE GALLON", 1, false], ["HOT", 1, true], ["ICED", 1, true]]);
+  ["SELTZERS", 1, false], ["BY THE GALLON", 1, false], ["HOT", 1, false], ["ICED", 1, true]]);
 const shell = menu.categories[0].items[0];
 assert.deepEqual(shell.sizes.map((s) => s.name), ["Single", "Double", "Triple"]);
 const tea = menu.categories[1].items[0];
@@ -26,7 +26,8 @@ assert.equal(mitra9.choices.flat().length, 9);
 const gallon = menu.categories[5].items[0];
 assert.deepEqual(gallon.sizes.map((s) => [s.name, s.note]), [["1/2 Gallon", "64 oz"], ["Gallon", "128 oz"]]);
 assert.deepEqual(gallon.choices, [["Red", "Green", "White"]]);
-assert.equal(menu.categories[6].items[1].fake, true);
+assert.equal(menu.categories[6].items[1].fake, false);
+assert.equal(menu.categories[7].items[1].fake, true);
 const colada = parseMenu("CATEGORY A\n  ITEM Colada COSTS 9.00\n    ADD Extra Coconut COSTS .50\n").categories[0].items[0];
 assert.deepEqual(colada.addOns.map((a) => a.name), ["Extra Coconut"]);
 const fakeOne = parseMenu("CATEGORY A\n  FAKE ITEM B COSTS 1\n  ITEM C COSTS 2\n").categories[0].items;

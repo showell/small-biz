@@ -46,18 +46,28 @@ CATEGORY BY THE GALLON
     SIZE 1/2 Gallon (64 oz) COSTS 40.00
     SIZE Gallon (128 oz) COSTS 65.00
 
-FAKE CATEGORY HOT
-  ADD Flavor Shot COSTS .50 EACH
-  ADD Oat Milk COSTS .50
-  ITEM Drip Coffee
-    SIZE 12oz COSTS 3.00
-    SIZE 16oz COSTS 3.75
-  ITEM Latte
+CATEGORY HOT
+  ITEM Regular Hot Coffee
+    SIZE 12oz COSTS 2.50
+    SIZE 20oz COSTS 3.50
+  ITEM Americano
+    SIZE 12oz COSTS 3.50
+    SIZE 20oz COSTS 4.50
+  ITEM Cappuccino
     SIZE 12oz COSTS 4.50
-    SIZE 16oz COSTS 5.25
+    SIZE 20oz COSTS 5.50
+  ITEM Latte
+    SIZE 12oz COSTS 5.00
+    SIZE 20oz COSTS 6.00
+  ITEM Mocha
+    SIZE 12oz COSTS 5.00
+    SIZE 20oz COSTS 6.00
   ITEM Hot Chocolate
-    SIZE 12oz COSTS 4.00
-    SIZE 16oz COSTS 4.75
+    SIZE 12oz COSTS 3.00
+    SIZE 20oz COSTS 4.00
+  ITEM Chocolate Milk
+    SIZE 12oz COSTS 3.00
+    SIZE 20oz COSTS 4.00
 
 FAKE CATEGORY ICED
   ADD Flavor Shot COSTS .50 EACH
