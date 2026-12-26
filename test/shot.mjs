@@ -48,7 +48,7 @@ try {
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x: Number(x), y: Number(y), button: "left", clickCount: 1 });
     if (hold === "hold") continue;
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: Number(x), y: Number(y), button: "left", clickCount: 1 });
-    await sleep(250);
+    await sleep(hold === "fast" ? 0 : 250);
   }
   const shot = await send("Page.captureScreenshot", { format: "png" });
   writeFileSync(out, Buffer.from(shot.result.data, "base64"));

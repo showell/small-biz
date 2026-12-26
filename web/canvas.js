@@ -101,7 +101,7 @@ export function shade(W, H) {
   hit(0, 0, W, H, () => {}, true);
 }
 
-const press = { key: null, action: null, until: 0 };
+const press = { key: null, action: null, quiet: false, until: 0 };
 let pressTimer = 0;
 
 function hitKey(h) {
@@ -110,7 +110,7 @@ function hitKey(h) {
 
 export function drawPressed() {
   const h = hits.find((r) => hitKey(r) === press.key);
-  if (!h || h.quiet) return;
+  if (!h || press.quiet) return;
   ctx.beginPath();
   ctx.roundRect(h.x, h.y, h.w, h.h, 8);
   ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -143,6 +143,7 @@ export function listen(draw) {
     clearTimeout(pressTimer);
     press.key = h ? hitKey(h) : null;
     press.action = h ? h.action : null;
+    press.quiet = h ? !!h.quiet : false;
     press.until = performance.now() + 150;
     if (h) canvas.setPointerCapture(e.pointerId);
     draw();
