@@ -6,7 +6,9 @@
 
 local t = must(run({"node", "test/menu_test.js"}, {timeout_ms = 30000, whole = 100000, want = "node: the menu and order tests"}))
 print(trim(t.out))
-must(run({"node", "--check", "web/app.js"}, {timeout_ms = 30000, whole = 100000, want = "node: a syntax check of the page script"}))
+for f in {"app", "canvas", "state", "popups", "admin"} do
+  must(run({"node", "--check", "web/" .. f .. ".js"}, {timeout_ms = 30000, whole = 100000, want = "node: a syntax check of the page scripts"}))
+end
 local f = must(run({"gofmt", "-l", "."}, {timeout_ms = 30000, whole = 100000}))
 if trim(f.out) ~= "" then fail("check: gofmt would change " .. trim(f.out)) end
 must(run({"go", "vet", "."}, {timeout_ms = 120000, whole = 100000}))

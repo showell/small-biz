@@ -1,5 +1,7 @@
 # small-biz
 
+**Work in progress, not ready for production.**
+
 A point-of-sale for a small kava shop, starting with recording orders. It's a
 touch-screen app drawn on one canvas, in plain JavaScript with no build step,
 served by a small Go server that embeds `web/`.
@@ -9,7 +11,8 @@ The code here was written by AI coding agents (Claude), with human supervision.
 - `web/kava-shop.menu`: the menu, in the language described in [docs/MENU.md](docs/MENU.md).
 - `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
   `web/specials.js`: when a special is on, and which special covers a drink.
-- `web/app.js`: the canvas UI. Categories and items are on the left. The running order
+- `web/app.js`: the canvas UI, with `canvas.js` (drawing and touch), `state.js` (the
+  session and its actions), `popups.js` and `admin.js`. Categories and items are on the left. The running order
   is always on the right, so a cashier sees every line before recording the order. Popups
   sit over the menu side, so the order stays in view. Adding an item with add-ons, or
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
