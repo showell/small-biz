@@ -15,7 +15,9 @@ The code here was written by AI coding agents (Claude), with human supervision.
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
   any earlier line. CLEAR asks in a popup too; dangerous buttons are pink. A press
   darkens its button at once and acts on release over it. ADMIN opens the specials
-  screen, where any cashier can turn a special on outside its window.
+  screen, where any cashier can turn a special on outside its window. Each line has a
+  served icon, a check for DONE or a clock for LATER (a BOGO's free drink starts LATER),
+  tapped to switch; OWED lists the LATER drinks of recorded orders, each with SERVE IT.
 - `main.go`: the server.
 
 Orders live in memory only, for one customer, until persistence is added.

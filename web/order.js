@@ -1,5 +1,5 @@
 export function newLine(item, size) {
-  return { item, size, counts: item.addOns.map(() => 0) };
+  return { item, size, counts: item.addOns.map(() => 0), served: true };
 }
 
 export function lineName(line) {

@@ -1,5 +1,5 @@
 import { parseMenu } from "./menu.js";
-import { isScheduled, discounts, formatWhen, formatNow } from "./specials.js";
+import { isScheduled, discounts, formatWhen, formatNow, formatTime } from "./specials.js";
 import { newLine, lineName, basePrice, linePennies, orderPennies, setCount, formatPennies } from "./order.js";
 
 const canvas = document.getElementById("pos");
@@ -12,7 +12,7 @@ const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
   addOn: "#e8e2f3", addOnOn: "#5b3f8c", no: "#5f5a52", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
-  shade: "rgba(30, 26, 20, 0.45)", deal: "#2f6f3e", dealBg: "#d8ecd9",
+  shade: "rgba(30, 26, 20, 0.45)", deal: "#2f6f3e", dealBg: "#d8ecd9", later: "#d98a1c",
 };
 const PAD = 10;
 
@@ -72,13 +72,77 @@ function orderTotal() {
   return orderDeals().reduce((sum, d) => sum - (d ? d.pennies : 0), orderPennies(state.lines));
 }
 
+function servedIcon(served, cx, cy) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+  ctx.fillStyle = served ? C.deal : C.later;
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (served) {
+    ctx.moveTo(cx - 6, cy);
+    ctx.lineTo(cx - 1.5, cy + 5);
+    ctx.lineTo(cx + 6.5, cy - 5);
+  } else {
+    ctx.moveTo(cx, cy - 7);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 5, cy + 3);
+  }
+  ctx.stroke();
+}
+
+function owedLines() {
+  const owed = [];
+  state.recorded.forEach((order, k) => order.lines.forEach((line) => {
+    if (!line.served) owed.push({ line, order: k + 1, at: order.at });
+  }));
+  return owed;
+}
+
+function openOwed() {
+  state.popup = { kind: "owed", rows: owedLines() };
+}
+
+function drawOwedPopup() {
+  const rows = state.popup.rows;
+  const pw = Math.min(760, menuW - 20);
+  const rowH = 72;
+  const gap = 16;
+  const shown = rows.slice(0, 5);
+  const ph = 120 + shown.length * (rowH + gap) + (rows.length > 5 ? 28 : 0) + 40 + 88 + 32;
+  const px = PAD + (menuW - pw) / 2;
+  const py = Math.max(20, (window.innerHeight - ph) / 2);
+  rect(px, py, pw, ph, C.panel, C.edge);
+  text("Owed drinks", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  const left = rows.filter((r) => !r.line.served).length;
+  text(left === 0 ? "All served" : left === 1 ? "1 drink to serve" : `${left} drinks to serve`, px + pw / 2, py + 92, { px: 18, color: C.muted, align: "center" });
+  shown.forEach((r, i) => {
+    const ry = py + 120 + i * (rowH + gap);
+    servedIcon(r.line.served, px + 52, ry + rowH / 2);
+    text(lineName(r.line), px + 84, ry + rowH * 0.34, { px: 22, weight: "700", maxWidth: pw - 360 });
+    text(`Order ${r.order}, ${formatTime(r.at.getHours() * 60 + r.at.getMinutes())}`, px + 84, ry + rowH * 0.74, { px: 16, color: C.muted });
+    if (r.line.served) {
+      text("DONE", px + pw - 32 - 100, ry + rowH / 2, { px: 22, weight: "800", color: C.deal, align: "center" });
+    } else {
+      button(px + pw - 32 - 200, ry, 200, rowH, "SERVE IT", () => { r.line.served = true; },
+        { fill: C.record, color: "#fff", px: 20, weight: "800" });
+    }
+  });
+  if (rows.length > 5) text(`and ${rows.length - 5} more`, px + 84, py + 120 + 5 * (rowH + gap) + 10, { px: 16, color: C.muted });
+  button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK TO ORDER", () => { state.popup = null; }, { px: 22, weight: "800" });
+}
+
 function badge(x, y) {
   rect(x - 54, y, 48, 22, C.deal);
   text("BOGO", x - 30, y + 11, { px: 12, weight: "800", color: "#fff", align: "center" });
 }
 
 function addLine(item, size) {
-  state.lines.push(newLine(item, size));
+  const line = newLine(item, size);
+  state.lines.push(line);
+  if (orderDeals()[state.lines.length - 1]) line.served = false;
   chooseAddOns(state.lines.length - 1);
 }
 
@@ -200,10 +264,12 @@ function drawOrder(x, y, w, h) {
     const on = i === state.selected;
     if (on) rect(x + 6, cy, w - 12, bh - 4, C.select);
     hit(x + 6, cy, w - 12, bh - 4, () => chooseAddOns(i));
+    servedIcon(line.served, x + 30, cy + 4 + RH / 2);
+    hit(x + 6, cy, 46, bh - 4, () => { line.served = !line.served; });
     const rows = lineBlock(line, deals[i]);
     rows.forEach((r, j) => {
       const ry = cy + 4 + j * RH + RH / 2;
-      const ix = r.main ? x + 16 : x + 34;
+      const ix = r.main ? x + 52 : x + 70;
       const color = r.deal ? C.deal : r.main ? C.ink : C.muted;
       text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : r.deal ? "700" : "400", color, maxWidth: w - 110 - (ix - x) });
       text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, weight: r.deal ? "700" : "400", color, align: "right" });
@@ -229,7 +295,11 @@ function drawOrder(x, y, w, h) {
     { fill: count ? C.record : C.tab, color: "#fff", weight: "800" });
   const done = state.recorded.length;
   const sum = state.recorded.reduce((s, o) => s + o.pennies, 0);
-  text(`Recorded: ${done} ${done === 1 ? "order" : "orders"}, ${formatPennies(sum)}`, x + 16, y + h - 32, { px: 16, color: C.muted });
+  text("Recorded", x + 16, y + h - 44, { px: 13, color: C.muted });
+  text(`${done} ${done === 1 ? "order" : "orders"}, ${formatPennies(sum)}`, x + 16, y + h - 24, { px: 15, color: C.muted, maxWidth: w - 290 });
+  const owed = owedLines().length;
+  button(x + w - 16 - 110 - PAD - 120, y + h - 54, 120, 44, `OWED ${owed}`, owed ? openOwed : null,
+    { fill: owed ? C.later : C.tile, color: owed ? "#fff" : C.edge, px: 16, weight: "800" });
   button(x + w - 16 - 110, y + h - 54, 110, 44, "ADMIN", () => { state.screen = "admin"; }, { px: 16, weight: "700" });
 }
 
@@ -306,6 +376,11 @@ function drawPopup(W, H) {
   if (p.kind === "addOns") {
     drawShade(W, H);
     drawAddOnPopup();
+    return;
+  }
+  if (p.kind === "owed") {
+    drawShade(W, H);
+    drawOwedPopup();
     return;
   }
   drawShade(W, H);

@@ -57,6 +57,7 @@ for (const [t, line, why] of refused) {
 
 const line = newLine(tea, 1);
 assert.equal(lineName(line), "20oz House Tea");
+assert.equal(line.served, true);
 setCount(line, 0, 1);
 setCount(line, 1, 3);
 setCount(line, 1, 2);
