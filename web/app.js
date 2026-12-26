@@ -3,13 +3,14 @@ import { newLine, lineName, basePrice, orderPennies, tapAddOn, dropAddOn, format
 
 const canvas = document.getElementById("pos");
 const ctx = canvas.getContext("2d");
-const state = { menu: null, error: null, category: 0, lines: [], selected: -1, recorded: [] };
+const state = { menu: null, error: null, category: 0, lines: [], selected: -1, recorded: [], popup: null };
 let hits = [];
 
 const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
-  addOn: "#e8e2f3", danger: "#b23a3a", record: "#2f6f3e",
+  addOn: "#e8e2f3", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
+  shade: "rgba(30, 26, 20, 0.45)",
 };
 const PAD = 10;
 
@@ -42,8 +43,8 @@ function rect(x, y, w, h, fill, stroke) {
   }
 }
 
-function hit(x, y, w, h, action) {
-  hits.push({ x, y, w, h, action });
+function hit(x, y, w, h, action, quiet) {
+  hits.push({ x, y, w, h, action, quiet });
 }
 
 function button(x, y, w, h, label, action, { fill = C.tile, color = C.ink, px = 18, weight } = {}) {
@@ -210,9 +211,9 @@ function drawOrder(x, y, w, h) {
   const bw = (w - 32 - 2 * PAD) / 3;
   const bh = 64;
   button(x + 16, by, bw, bh, "REMOVE", selectedLine() ? removeSelected : null,
-    { color: selectedLine() ? C.danger : C.edge, weight: "700" });
-  button(x + 16 + bw + PAD, by, bw, bh, "CLEAR", count ? clearOrder : null,
-    { color: count ? C.ink : C.edge, weight: "700" });
+    { fill: selectedLine() ? C.pink : C.tile, color: selectedLine() ? C.danger : C.edge, weight: "700" });
+  button(x + 16 + bw + PAD, by, bw, bh, "CLEAR", count ? askClear : null,
+    { fill: count ? C.pink : C.tile, color: count ? C.danger : C.edge, weight: "700" });
   button(x + 16 + 2 * (bw + PAD), by, bw, bh, "RECORD", count ? recordOrder : null,
     { fill: count ? C.record : C.tab, color: "#fff", weight: "800" });
   const done = state.recorded.length;
@@ -223,6 +224,43 @@ function drawOrder(x, y, w, h) {
 function removeSelected() {
   state.lines.splice(state.selected, 1);
   state.selected = Math.min(state.selected, state.lines.length - 1);
+}
+
+function askClear() {
+  const count = state.lines.length;
+  state.popup = {
+    title: "Clear the whole order?",
+    body: `${count === 1 ? "1 item" : `${count} items`}, ${formatPennies(orderPennies(state.lines))}, will be thrown away.`,
+    choices: [
+      { label: "NEVER MIND", action: () => {} },
+      { label: "I AM SURE, CLEAR IT!", action: clearOrder, danger: true },
+    ],
+  };
+}
+
+function drawPopup(W, H) {
+  const p = state.popup;
+  hits = [];
+  ctx.fillStyle = C.shade;
+  ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {}, true);
+  const pw = Math.min(640, W - 40);
+  const ph = 340;
+  const px = (W - pw) / 2;
+  const py = (H - ph) / 2;
+  rect(px, py, pw, ph, C.panel, C.edge);
+  text(p.title, W / 2, py + 64, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
+  text(p.body, W / 2, py + 120, { px: 20, color: C.muted, align: "center", maxWidth: pw - 48 });
+  const gap = 80;
+  const n = p.choices.length;
+  const bw = (pw - 64 - gap * (n - 1)) / n;
+  const bh = 96;
+  p.choices.forEach((c, i) => {
+    button(px + 32 + i * (bw + gap), py + ph - bh - 40, bw, bh, c.label, () => {
+      state.popup = null;
+      c.action();
+    }, { fill: c.danger ? C.pink : C.tile, color: c.danger ? C.danger : C.ink, px: 20, weight: "800" });
+  });
 }
 
 function clearOrder() {
@@ -260,6 +298,7 @@ function draw() {
   drawTabs(PAD, PAD, mw, 64);
   drawItems(PAD, PAD + 64 + PAD, mw, H - 64 - PAD * 3);
   drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
+  if (state.popup) drawPopup(W, H);
   drawPressed();
 }
 
@@ -272,7 +311,7 @@ function hitKey(h) {
 
 function drawPressed() {
   const h = hits.find((r) => hitKey(r) === press.key);
-  if (!h) return;
+  if (!h || h.quiet) return;
   ctx.beginPath();
   ctx.roundRect(h.x, h.y, h.w, h.h, 8);
   ctx.fillStyle = "rgba(0, 0, 0, 0.22)";

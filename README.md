@@ -12,6 +12,7 @@ The code here was written by AI coding agents (Claude), with human supervision.
   is always on the right, so a cashier sees every line before recording the order. The
   selected line opens in place with its add-on buttons, so a forgotten add-on goes onto
   any earlier line. A press darkens its button at once and acts on release over it.
+  CLEAR asks in a popup at the screen's center; dangerous buttons are pink.
 - `main.go`: the server.
 
 Orders live in memory only, for one customer, until persistence is added.
