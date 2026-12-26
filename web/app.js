@@ -111,7 +111,8 @@ function visibleRange(heights, space) {
 
 function drawLine(line, i, rows, x, y, w, h) {
   if (i === state.selected) rect(x + 6, y, w - 12, h - 4, C.select);
-  hit(x + 6, y, w - 12, h - 4, () => (i === state.selected ? chooseAddOns(i) : (state.selected = i)));
+  const selected = i === state.selected;
+  hit(x + 6, y, w - 12, h - 4, () => (selected ? chooseAddOns(i) : (state.selected = i)), !selected);
   servedIcon(line.served, x + 30, y + 4 + RH / 2);
   hit(x + 6, y, 46, h - 4, () => { line.served = !line.served; });
   rows.forEach((r, j) => {
