@@ -16,5 +16,6 @@ Let the code speak for itself and keep docs light (Steve, 12-26).
 - The running order is always in view, so popups sit over the menu side.
 - A press shows on its button at once; the action fires on release.
 - Dangerous buttons are pink and confirm in a popup with well-spaced buttons (CLEAR, REMOVE).
+- Tapping an order line selects it; tapping the selected line opens its popup.
 - A popup is about one drink. NO OPTIONS is its first choice, and a pick list always offers Other.
 - A BOGO drink rings up with its free partner, served LATER; the partner's choices wait until the customer comes back for it.
