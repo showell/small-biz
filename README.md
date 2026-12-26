@@ -17,7 +17,8 @@ The code here was written by AI coding agents (Claude), with human supervision.
   darkens its button at once and acts on release over it. ADMIN opens the specials
   screen, where any cashier can turn a special on outside its window. Each line has a
   served icon, a check for DONE or a clock for LATER (a BOGO's free drink starts LATER;
-  ringing up a BOGO drink adds it with its free partner and a reminder popup),
+  ringing up a BOGO drink adds its free partner to the order, and the first drink's
+  popup reminds the cashier; the free drink's popup opens when tapped later),
   tapped to switch; OWED lists the LATER drinks of recorded orders, each with SERVE IT.
 - `main.go`: the server.
 

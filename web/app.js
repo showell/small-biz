@@ -150,7 +150,7 @@ function addLine(item, size) {
 function chooseAddOns(i) {
   state.selected = i;
   const line = state.lines[i];
-  if (line.item.addOns.length > 0 || freePartner(line)) state.popup = { kind: "addOns", line };
+  if (line.item.addOns.length > 0 || line.free || freePartner(line)) state.popup = { kind: "addOns", line };
 }
 
 function selectedLine() {
@@ -364,28 +364,22 @@ function drawServeChoice(line, x, y, h) {
 function drawAddOnPopup() {
   const line = state.popup.line;
   const addOns = line.item.addOns;
-  const partner = freePartner(line);
-  const serveTarget = partner || (line.free ? line : null);
-  const rows = addOns.length + (serveTarget ? 1 : 0);
+  const bogo = freePartner(line) !== null;
+  const rows = addOns.length + (line.free ? 1 : 0);
   const pw = Math.min(820, menuW - 20);
   const rowH = 88;
   const gap = 28;
-  const bannerH = partner ? 64 : 0;
-  const ph = 130 + bannerH + rows * (rowH + gap) - gap + 48 + 96 + 32;
+  const ph = 130 + rows * (rowH + gap) - gap + 48 + 96 + 32;
   const px = PAD + (menuW - pw) / 2;
   const py = Math.max(20, (window.innerHeight - ph) / 2);
   rect(px, py, pw, ph, C.panel, C.edge);
   text(line.free ? `Free ${lineName(line)}` : lineName(line), px + pw / 2, py + 50,
     { px: 30, weight: "800", align: "center", color: line.free ? C.deal : C.ink, maxWidth: pw - 48 });
-  text(line.free ? `BOGO, already paid; add-ons ${formatPennies(linePennies(line))}` : `Line total ${formatPennies(linePennies(line))}`,
-    px + pw / 2, py + 96, { px: 20, color: C.muted, align: "center" });
+  const total = formatPennies(linePennies(line));
+  const sub = bogo ? `BOGO: tell the customer they get a second one free!  Line total ${total}`
+    : line.free ? `BOGO, already paid.  Add-ons ${total}` : `Line total ${total}`;
+  text(sub, px + pw / 2, py + 96, { px: 20, weight: bogo ? "800" : "500", color: bogo ? C.deal : C.muted, align: "center", maxWidth: pw - 48 });
   let ry = py + 130;
-  if (partner) {
-    rect(px + 32, ry - 8, pw - 64, 52, C.dealBg);
-    text(`BOGO: tell the customer they get a second ${lineName(line)} free!`, px + pw / 2, ry + 18,
-      { px: 19, weight: "800", color: C.deal, align: "center", maxWidth: pw - 96 });
-    ry += bannerH;
-  }
   const controlsX = px + pw - 32 - 340;
   addOns.forEach((a, i) => {
     text(a.name, px + 32, ry + rowH * 0.36, { px: 24, weight: "700", maxWidth: controlsX - px - 48 });
@@ -394,10 +388,10 @@ function drawAddOnPopup() {
     else drawYesNo(line, i, controlsX, ry, rowH);
     ry += rowH + gap;
   });
-  if (serveTarget) {
-    text(partner ? `Free ${lineName(partner)}` : "Serve it", px + 32, ry + rowH * 0.36, { px: 24, weight: "700", color: C.deal, maxWidth: controlsX - px - 48 });
-    text(partner ? "Already paid: serve it" : "Already paid", px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
-    drawServeChoice(serveTarget, controlsX, ry, rowH);
+  if (line.free) {
+    text("Serve it", px + 32, ry + rowH * 0.36, { px: 24, weight: "700", color: C.deal, maxWidth: controlsX - px - 48 });
+    text("Already paid", px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
+    drawServeChoice(line, controlsX, ry, rowH);
   }
   const chosen = line.counts.some((c) => c > 0);
   const label = chosen ? "DONE" : addOns.length > 0 ? "NO OPTIONS" : "GOT IT";
