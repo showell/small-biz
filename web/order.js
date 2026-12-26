@@ -1,5 +1,5 @@
-export function newLine(item, size) {
-  return { item, size, counts: item.addOns.map(() => 0), served: true };
+export function newLine(item, size, free = null) {
+  return { item, size, counts: item.addOns.map(() => 0), served: !free, free };
 }
 
 export function lineName(line) {
@@ -11,7 +11,7 @@ export function basePrice(line) {
 }
 
 export function linePennies(line) {
-  return line.item.addOns.reduce((sum, a, i) => sum + a.price.pennies * line.counts[i], basePrice(line).pennies);
+  return line.item.addOns.reduce((sum, a, i) => sum + a.price.pennies * line.counts[i], line.free ? 0 : basePrice(line).pennies);
 }
 
 export function orderPennies(lines) {

@@ -1,5 +1,3 @@
-import { basePrice } from "./order.js";
-
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function isScheduled(special, date) {
@@ -22,24 +20,6 @@ export function formatNow(date) {
   return `${DAY_NAMES[date.getDay()]} ${formatTime(date.getHours() * 60 + date.getMinutes())}`;
 }
 
-export function discounts(lines, active) {
-  const out = lines.map(() => null);
-  const paired = lines.map(() => false);
-  for (const special of active) {
-    for (const target of special.bogo) {
-      let waiting = -1;
-      lines.forEach((line, i) => {
-        if (paired[i] || line.item !== target.item || line.size !== target.size) return;
-        if (waiting < 0) {
-          waiting = i;
-          return;
-        }
-        out[i] = { name: special.name, pennies: basePrice(line).pennies };
-        paired[waiting] = true;
-        paired[i] = true;
-        waiting = -1;
-      });
-    }
-  }
-  return out;
+export function bogoSpecial(active, item, size) {
+  return active.find((s) => s.bogo.some((b) => b.item === item && b.size === size)) || null;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMenu, parsePrice, parseTime } from "../web/menu.js";
-import { isScheduled, discounts, formatWhen } from "../web/specials.js";
+import { isScheduled, bogoSpecial, formatWhen } from "../web/specials.js";
 import { newLine, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
@@ -85,15 +85,17 @@ assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 10, 0)), false);
 assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 6, 59)), false);
 assert.equal(isScheduled(tuesday, new Date(2026, 11, 30, 8, 0)), false);
 
-const small = () => newLine(tea, 0);
-const large = () => newLine(tea, 1);
-const withShot = small();
-setCount(withShot, 1, 2);
-const bogoLines = [small(), large(), withShot, large(), small(), newLine(colada, null)];
-const d = discounts(bogoLines, [tuesday]);
-assert.deepEqual(d.map((x) => x && x.pennies), [null, null, 600, 800, null, null]);
-assert.equal(d[2].name, "Tuesday Morning Tea");
-assert.deepEqual(discounts(bogoLines, []), bogoLines.map(() => null));
-assert.deepEqual(discounts(bogoLines, [tuesday, tuesday]).map((x) => x && x.pennies), [null, null, 600, 800, null, null]);
+assert.equal(bogoSpecial([tuesday, happy], tea, 0), tuesday);
+assert.equal(bogoSpecial([tuesday, happy], tea, 1), tuesday);
+assert.equal(bogoSpecial([happy], tea, 0), null);
+assert.equal(bogoSpecial([tuesday, happy], menu.categories[1].items[1], null), happy);
+const paid = newLine(tea, 0);
+const free = newLine(tea, 0, { special: tuesday.name, with: paid });
+assert.equal(paid.served, true);
+assert.equal(free.served, false);
+assert.equal(linePennies(free), 0);
+setCount(free, 1, 2);
+assert.equal(linePennies(free), 100);
+assert.equal(orderPennies([paid, free]), 700);
 
 console.log("menu and order tests: PASS");

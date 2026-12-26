@@ -60,8 +60,8 @@ SPECIAL Tuesday Morning Tea
 
 - A `SPECIAL` takes 0 spaces, and its lines take 2. It needs at least one `BOGO` and one `WHEN`.
 - `BOGO` names a drink as the order prints it: the size, then the item (`12oz House Tea`), or the item alone when it has no sizes (`Kava Shell`). The name must match exactly one item on the menu.
-- Each `BOGO` line is a deal of its own: every second matching line in an order is free. The free drink's add-ons are still charged. A 12oz and a 20oz don't pair.
-- A line pairs once: when two specials name the same drink, the second never reuses a line the first paired.
+- While a special is on, ringing up a drink it names adds two lines: the paid drink, served now, and the same drink free, served LATER. The free drink's add-ons are still charged. Each `BOGO` line is a deal of its own, so a 12oz brings a free 12oz.
+- Removing the paid drink removes its free one too. A free drink stays free if the special ends before it is served.
 - `WHEN` takes one or more days (`MONDAY` to `SUNDAY`), then a time `TO` a time. Times are like `7am`, `12pm` or `5:30pm`. The start is included and the end isn't, so `7am TO 10am` ends at 9:59. A special can have several `WHEN` lines.
 - The device's clock decides whether a special is on. On the admin screen any cashier can turn a special on by hand, outside its window, until they put it back to its schedule.
 

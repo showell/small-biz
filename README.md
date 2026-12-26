@@ -8,7 +8,7 @@ The code here was written by AI coding agents (Claude), with human supervision.
 
 - `web/kava-shop.menu`: the menu, in the language described in [docs/MENU.md](docs/MENU.md).
 - `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
-  `web/specials.js`: when a special is on, and the discounts it gives an order.
+  `web/specials.js`: when a special is on, and which special covers a drink.
 - `web/app.js`: the canvas UI. Categories and items are on the left. The running order
   is always on the right, so a cashier sees every line before recording the order. Popups
   sit over the menu side, so the order stays in view. Adding an item with add-ons, or
@@ -16,7 +16,8 @@ The code here was written by AI coding agents (Claude), with human supervision.
   any earlier line. CLEAR asks in a popup too; dangerous buttons are pink. A press
   darkens its button at once and acts on release over it. ADMIN opens the specials
   screen, where any cashier can turn a special on outside its window. Each line has a
-  served icon, a check for DONE or a clock for LATER (a BOGO's free drink starts LATER),
+  served icon, a check for DONE or a clock for LATER (a BOGO's free drink starts LATER;
+  ringing up a BOGO drink adds it with its free partner and a reminder popup),
   tapped to switch; OWED lists the LATER drinks of recorded orders, each with SERVE IT.
 - `main.go`: the server.
 

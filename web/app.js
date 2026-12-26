@@ -1,5 +1,5 @@
 import { parseMenu } from "./menu.js";
-import { isScheduled, discounts, formatWhen, formatNow, formatTime } from "./specials.js";
+import { isScheduled, bogoSpecial, formatWhen, formatNow, formatTime } from "./specials.js";
 import { newLine, lineName, basePrice, linePennies, orderPennies, setCount, formatPennies } from "./order.js";
 
 const canvas = document.getElementById("pos");
@@ -61,15 +61,15 @@ function activeSpecials() {
 }
 
 function onDeal(item, size) {
-  return activeSpecials().some((s) => s.bogo.some((b) => b.item === item && b.size === size));
-}
-
-function orderDeals() {
-  return discounts(state.lines, activeSpecials());
+  return bogoSpecial(activeSpecials(), item, size) !== null;
 }
 
 function orderTotal() {
-  return orderDeals().reduce((sum, d) => sum - (d ? d.pennies : 0), orderPennies(state.lines));
+  return orderPennies(state.lines);
+}
+
+function freePartner(line) {
+  return state.lines.find((l) => l.free && l.free.with === line) || null;
 }
 
 function servedIcon(served, cx, cy) {
@@ -142,13 +142,15 @@ function badge(x, y) {
 function addLine(item, size) {
   const line = newLine(item, size);
   state.lines.push(line);
-  if (orderDeals()[state.lines.length - 1]) line.served = false;
-  chooseAddOns(state.lines.length - 1);
+  const special = bogoSpecial(activeSpecials(), item, size);
+  if (special) state.lines.push(newLine(item, size, { special: special.name, with: line }));
+  chooseAddOns(state.lines.indexOf(line));
 }
 
 function chooseAddOns(i) {
   state.selected = i;
-  if (state.lines[i].item.addOns.length > 0) state.popup = { kind: "addOns", line: state.lines[i] };
+  const line = state.lines[i];
+  if (line.item.addOns.length > 0 || freePartner(line)) state.popup = { kind: "addOns", line };
 }
 
 function selectedLine() {
@@ -202,8 +204,8 @@ function drawItems(x, y, w, h) {
   });
 }
 
-function lineBlock(line, deal) {
-  const rows = [{ label: lineName(line), price: basePrice(line).text, main: true }];
+function lineBlock(line) {
+  const rows = [{ label: lineName(line), price: line.free ? "FREE" : basePrice(line).text, main: true, priceDeal: !!line.free }];
   line.item.addOns.forEach((a, i) => {
     const count = line.counts[i];
     if (count === 0) return;
@@ -212,14 +214,14 @@ function lineBlock(line, deal) {
       price: count > 1 ? formatPennies(a.price.pennies * count) : a.price.text,
     });
   });
-  if (deal) rows.push({ label: `BOGO: ${deal.name}`, price: `−${formatPennies(deal.pennies)}`, deal: true });
+  if (line.free) rows.push({ label: "BOGO: already paid", price: "", deal: true });
   return rows;
 }
 
 const RH = 28;
 
-function blockHeight(line, deal) {
-  return lineBlock(line, deal).length * RH + 10;
+function blockHeight(line) {
+  return lineBlock(line).length * RH + 10;
 }
 
 
@@ -250,14 +252,14 @@ function drawOrder(x, y, w, h) {
   if (count === 0) text("Tap an item to start the order", x + 16, y + 76, { px: 17, color: C.muted });
   const footH = 190;
   const top = y + 52;
-  const deals = orderDeals();
-  const heights = state.lines.map((line, i) => blockHeight(line, deals[i]));
+  const heights = state.lines.map(blockHeight);
   const { first, last } = visibleRange(heights, y + h - footH - top);
   let cy = top;
   if (first > 0) {
     text(`↑ ${first} earlier ${first === 1 ? "line" : "lines"}`, x + 16, cy + RH / 2, { px: 15, color: C.muted });
     cy += RH;
   }
+  const bars = [];
   for (let i = first; i < last; i += 1) {
     const line = state.lines[i];
     const bh = heights[i];
@@ -266,16 +268,20 @@ function drawOrder(x, y, w, h) {
     hit(x + 6, cy, w - 12, bh - 4, () => chooseAddOns(i));
     servedIcon(line.served, x + 30, cy + 4 + RH / 2);
     hit(x + 6, cy, 46, bh - 4, () => { line.served = !line.served; });
-    const rows = lineBlock(line, deals[i]);
+    const rows = lineBlock(line);
+    const next = state.lines[i + 1];
+    if (next && next.free && next.free.with === line && i + 1 < last) bars.push([cy + 6, bh + heights[i + 1] - 16]);
     rows.forEach((r, j) => {
       const ry = cy + 4 + j * RH + RH / 2;
       const ix = r.main ? x + 52 : x + 70;
       const color = r.deal ? C.deal : r.main ? C.ink : C.muted;
       text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : r.deal ? "700" : "400", color, maxWidth: w - 110 - (ix - x) });
-      text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, weight: r.deal ? "700" : "400", color, align: "right" });
+      text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, weight: r.deal || r.priceDeal ? "800" : "400", color: r.priceDeal ? C.deal : color, align: "right" });
     });
     cy += bh;
   }
+  ctx.fillStyle = C.deal;
+  bars.forEach(([by, bh]) => ctx.fillRect(x + 8, by, 4, bh));
   if (last < count) {
     text(`↓ ${count - last} later ${count - last === 1 ? "line" : "lines"}`, x + 16, cy + RH / 2, { px: 15, color: C.muted });
   }
@@ -304,7 +310,8 @@ function drawOrder(x, y, w, h) {
 }
 
 function removeSelected() {
-  state.lines.splice(state.selected, 1);
+  const line = state.lines[state.selected];
+  state.lines = state.lines.filter((l) => l !== line && !(l.free && l.free.with === line));
   state.selected = Math.min(state.selected, state.lines.length - 1);
 }
 
@@ -346,28 +353,55 @@ function drawCounter(line, i, x, y, h) {
     { fill: C.addOn, px: 40, weight: "700" });
 }
 
+function drawServeChoice(line, x, y, h) {
+  const bw = 150;
+  button(x, y, bw, h, line.served ? "✓ NOW" : "NOW", () => { line.served = true; },
+    { fill: line.served ? C.deal : C.tile, color: line.served ? "#fff" : C.edge, px: 22, weight: "800" });
+  button(x + bw + 40, y, bw, h, "LATER", () => { line.served = false; },
+    { fill: line.served ? C.tile : C.later, color: line.served ? C.edge : "#fff", px: 22, weight: "800" });
+}
+
 function drawAddOnPopup() {
   const line = state.popup.line;
   const addOns = line.item.addOns;
+  const partner = freePartner(line);
+  const serveTarget = partner || (line.free ? line : null);
+  const rows = addOns.length + (serveTarget ? 1 : 0);
   const pw = Math.min(820, menuW - 20);
   const rowH = 88;
   const gap = 28;
-  const ph = 130 + addOns.length * (rowH + gap) - gap + 48 + 96 + 32;
+  const bannerH = partner ? 64 : 0;
+  const ph = 130 + bannerH + rows * (rowH + gap) - gap + 48 + 96 + 32;
   const px = PAD + (menuW - pw) / 2;
   const py = Math.max(20, (window.innerHeight - ph) / 2);
   rect(px, py, pw, ph, C.panel, C.edge);
-  text(lineName(line), px + pw / 2, py + 50, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
-  text(`Line total ${formatPennies(linePennies(line))}`, px + pw / 2, py + 96, { px: 20, color: C.muted, align: "center" });
+  text(line.free ? `Free ${lineName(line)}` : lineName(line), px + pw / 2, py + 50,
+    { px: 30, weight: "800", align: "center", color: line.free ? C.deal : C.ink, maxWidth: pw - 48 });
+  text(line.free ? `BOGO, already paid; add-ons ${formatPennies(linePennies(line))}` : `Line total ${formatPennies(linePennies(line))}`,
+    px + pw / 2, py + 96, { px: 20, color: C.muted, align: "center" });
+  let ry = py + 130;
+  if (partner) {
+    rect(px + 32, ry - 8, pw - 64, 52, C.dealBg);
+    text(`BOGO: tell the customer they get a second ${lineName(line)} free!`, px + pw / 2, ry + 18,
+      { px: 19, weight: "800", color: C.deal, align: "center", maxWidth: pw - 96 });
+    ry += bannerH;
+  }
   const controlsX = px + pw - 32 - 340;
   addOns.forEach((a, i) => {
-    const ry = py + 130 + i * (rowH + gap);
     text(a.name, px + 32, ry + rowH * 0.36, { px: 24, weight: "700", maxWidth: controlsX - px - 48 });
     text(a.each ? `${a.price.text} each` : a.price.text, px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
     if (a.each) drawCounter(line, i, controlsX, ry, rowH);
     else drawYesNo(line, i, controlsX, ry, rowH);
+    ry += rowH + gap;
   });
+  if (serveTarget) {
+    text(partner ? `Free ${lineName(partner)}` : "Serve it", px + 32, ry + rowH * 0.36, { px: 24, weight: "700", color: C.deal, maxWidth: controlsX - px - 48 });
+    text(partner ? "Already paid: serve it" : "Already paid", px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
+    drawServeChoice(serveTarget, controlsX, ry, rowH);
+  }
   const chosen = line.counts.some((c) => c > 0);
-  button(px + 32, py + ph - 96 - 32, pw - 64, 96, chosen ? "DONE" : "NO OPTIONS", () => { state.popup = null; },
+  const label = chosen ? "DONE" : addOns.length > 0 ? "NO OPTIONS" : "GOT IT";
+  button(px + 32, py + ph - 96 - 32, pw - 64, 96, label, () => { state.popup = null; },
     { fill: C.record, color: "#fff", px: 24, weight: "800" });
 }
 
@@ -409,7 +443,7 @@ function clearOrder() {
 }
 
 function recordOrder() {
-  state.recorded.push({ lines: state.lines, deals: orderDeals(), pennies: orderTotal(), at: new Date() });
+  state.recorded.push({ lines: state.lines, pennies: orderTotal(), at: new Date() });
   clearOrder();
 }
 
