@@ -97,6 +97,9 @@ CATEGORY ICED
   ITEM Iced Mocha
     SIZE 12oz COSTS 6.00
     SIZE 20oz COSTS 7.50
+FAKE CATEGORY SNACKS
+  ITEM Chips COSTS 3.00
+  ITEM Pretzels COSTS 3.50
 
 SPECIAL Tuesday Morning Tea
   BOGO 12oz House Tea
