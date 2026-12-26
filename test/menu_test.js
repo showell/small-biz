@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMenu, parsePrice } from "../web/menu.js";
-import { newLine, lineName, linePennies, orderPennies, tapAddOn, dropAddOn, formatPennies } from "../web/order.js";
+import { newLine, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
 assert.deepEqual(menu.categories.map((c) => c.name), ["HOUSE KRATOM TEA", "KAVA BOWLS", "COFFEE DRINKS", "SODAS"]);
@@ -48,16 +48,17 @@ for (const [t, line, why] of refused) {
 
 const line = newLine(tea, 1);
 assert.equal(lineName(line), "20oz House Tea");
-tapAddOn(line, 0);
-tapAddOn(line, 1);
-tapAddOn(line, 1);
-tapAddOn(line, 1);
-dropAddOn(line, 1);
+setCount(line, 0, 1);
+setCount(line, 1, 3);
+setCount(line, 1, 2);
 assert.deepEqual(line.counts, [1, 2]);
 assert.equal(linePennies(line), 800 + 50 + 100);
-tapAddOn(line, 0);
-assert.equal(line.counts[0], 0);
-assert.equal(orderPennies([line, newLine(colada, null)]), 900 + 900);
+setCount(line, 0, 2);
+assert.equal(line.counts[0], 1);
+setCount(line, 0, 0);
+setCount(line, 1, -1);
+assert.deepEqual(line.counts, [0, 0]);
+assert.equal(orderPennies([line, newLine(colada, null)]), 800 + 900);
 assert.deepEqual([5, 50, 600, 1825, 99999].map(formatPennies), ["0.05", "0.50", "6.00", "18.25", "999.99"]);
 
 console.log("menu and order tests: PASS");

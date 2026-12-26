@@ -1,5 +1,5 @@
 import { parseMenu } from "./menu.js";
-import { newLine, lineName, basePrice, linePennies, orderPennies, tapAddOn, dropAddOn, formatPennies } from "./order.js";
+import { newLine, lineName, basePrice, linePennies, orderPennies, setCount, formatPennies } from "./order.js";
 
 const canvas = document.getElementById("pos");
 const ctx = canvas.getContext("2d");
@@ -10,7 +10,7 @@ let menuW = 0;
 const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
-  addOn: "#e8e2f3", addOnOn: "#5b3f8c", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
+  addOn: "#e8e2f3", addOnOn: "#5b3f8c", no: "#5f5a52", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
   shade: "rgba(30, 26, 20, 0.45)",
 };
 const PAD = 10;
@@ -228,34 +228,44 @@ function drawShade(W, H) {
   hit(0, 0, W, H, () => {}, true);
 }
 
-function drawAddOnPopup(W, H) {
+function drawYesNo(line, i, x, y, h) {
+  const on = line.counts[i] === 1;
+  const bw = 150;
+  button(x, y, bw, h, "NO", () => setCount(line, i, 0),
+    { fill: on ? C.tile : C.no, color: on ? C.edge : "#fff", px: 22, weight: "800" });
+  button(x + bw + 40, y, bw, h, on ? "✓ YES" : "YES", () => setCount(line, i, 1),
+    { fill: on ? C.addOnOn : C.tile, color: on ? "#fff" : C.edge, px: 22, weight: "800" });
+}
+
+function drawCounter(line, i, x, y, h) {
+  const count = line.counts[i];
+  const bw = 110;
+  button(x, y, bw, h, "−", count > 0 ? () => setCount(line, i, count - 1) : null,
+    { color: count > 0 ? C.ink : C.edge, px: 40, weight: "700" });
+  text(String(count), x + bw + 60, y + h / 2, { px: 44, weight: "800", align: "center", color: count > 0 ? C.addOnOn : C.muted });
+  button(x + bw + 120, y, bw, h, "+", () => setCount(line, i, count + 1),
+    { fill: C.addOn, px: 40, weight: "700" });
+}
+
+function drawAddOnPopup() {
   const line = state.popup.line;
   const addOns = line.item.addOns;
-  drawShade(W, H);
   const pw = Math.min(820, menuW - 20);
-  const gap = 48;
-  const cols = Math.min(addOns.length, 3);
-  const rows = Math.ceil(addOns.length / cols);
-  const ob = 96;
-  const minus = 56;
-  const optH = ob + 16 + minus;
-  const ph = 130 + rows * optH + (rows - 1) * gap + 56 + 96 + 32;
+  const rowH = 88;
+  const gap = 28;
+  const ph = 130 + addOns.length * (rowH + gap) - gap + 48 + 96 + 32;
   const px = PAD + (menuW - pw) / 2;
-  const py = Math.max(20, (H - ph) / 2);
+  const py = Math.max(20, (window.innerHeight - ph) / 2);
   rect(px, py, pw, ph, C.panel, C.edge);
   text(lineName(line), px + pw / 2, py + 50, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
   text(`Line total ${formatPennies(linePennies(line))}`, px + pw / 2, py + 96, { px: 20, color: C.muted, align: "center" });
-  const bw = (pw - 64 - gap * (cols - 1)) / cols;
+  const controlsX = px + pw - 32 - 340;
   addOns.forEach((a, i) => {
-    const bx = px + 32 + (i % cols) * (bw + gap);
-    const by = py + 130 + Math.floor(i / cols) * (optH + gap);
-    const count = line.counts[i];
-    const label = a.each && count > 0 ? `${a.name} ×${count}` : `${a.name}  ${a.price.text}`;
-    button(bx, by, bw, ob, label, () => tapAddOn(line, i),
-      { fill: count > 0 ? C.addOnOn : C.addOn, color: count > 0 ? "#fff" : C.ink, px: 20, weight: "700" });
-    if (a.each && count > 0) {
-      button(bx + bw / 4, by + ob + 16, bw / 2, minus, "−1", () => dropAddOn(line, i), { px: 22, weight: "700" });
-    }
+    const ry = py + 130 + i * (rowH + gap);
+    text(a.name, px + 32, ry + rowH * 0.36, { px: 24, weight: "700", maxWidth: controlsX - px - 48 });
+    text(a.each ? `${a.price.text} each` : a.price.text, px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
+    if (a.each) drawCounter(line, i, controlsX, ry, rowH);
+    else drawYesNo(line, i, controlsX, ry, rowH);
   });
   const chosen = line.counts.some((c) => c > 0);
   button(px + 32, py + ph - 96 - 32, pw - 64, 96, chosen ? "DONE" : "NO OPTIONS", () => { state.popup = null; },
@@ -265,7 +275,8 @@ function drawAddOnPopup(W, H) {
 function drawPopup(W, H) {
   const p = state.popup;
   if (p.kind === "addOns") {
-    drawAddOnPopup(W, H);
+    drawShade(W, H);
+    drawAddOnPopup();
     return;
   }
   drawShade(W, H);

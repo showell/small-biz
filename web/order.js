@@ -18,12 +18,9 @@ export function orderPennies(lines) {
   return lines.reduce((sum, line) => sum + linePennies(line), 0);
 }
 
-export function tapAddOn(line, i) {
-  line.counts[i] = line.item.addOns[i].each ? line.counts[i] + 1 : 1 - line.counts[i];
-}
-
-export function dropAddOn(line, i) {
-  line.counts[i] = Math.max(0, line.counts[i] - 1);
+export function setCount(line, i, count) {
+  const most = line.item.addOns[i].each ? Infinity : 1;
+  line.counts[i] = Math.min(most, Math.max(0, count));
 }
 
 export function formatPennies(pennies) {
