@@ -75,18 +75,28 @@ CATEGORY ESPRESSO & TEA
     SIZE Double COSTS 5.00
   ITEM Tea Bag COSTS 2.00
 
-FAKE CATEGORY ICED
-  ADD Flavor Shot COSTS .50 EACH
-  ADD Oat Milk COSTS .50
+CATEGORY ICED
   ITEM Iced Coffee
-    SIZE 16oz COSTS 3.75
+    SIZE 12oz COSTS 3.00
+    SIZE 20oz COSTS 4.00
+  ITEM Cold Brew
+    SIZE 12oz COSTS 4.25
+    SIZE 20oz COSTS 5.25
+  ITEM Iced Americano
+    SIZE 12oz COSTS 3.50
     SIZE 20oz COSTS 4.50
   ITEM Iced Latte
-    SIZE 16oz COSTS 5.25
-    SIZE 20oz COSTS 6.00
-  ITEM Cold Brew
-    SIZE 16oz COSTS 4.50
-    SIZE 20oz COSTS 5.25
+    SIZE 12oz COSTS 5.50
+    SIZE 20oz COSTS 6.50
+  ITEM Iced Vanilla Latte
+    SIZE 12oz COSTS 6.00
+    SIZE 20oz COSTS 7.50
+  ITEM Iced Caramel Latte
+    SIZE 12oz COSTS 6.00
+    SIZE 20oz COSTS 7.50
+  ITEM Iced Mocha
+    SIZE 12oz COSTS 6.00
+    SIZE 20oz COSTS 7.50
 
 SPECIAL Tuesday Morning Tea
   BOGO 12oz House Tea
