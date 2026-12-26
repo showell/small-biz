@@ -77,7 +77,10 @@ function drawChoices(line, x, y, w) {
     options.forEach((option, k) => {
       const on = line.choice === option;
       button(x + k * (bw + PICK_GAP), y + r * (PICK_H + PICK_GAP), bw, PICK_H, on ? `✓ ${option}` : option,
-        () => { line.choice = option; },
+        () => {
+          line.choice = option;
+          if (line.item.addOns.length === 0 && !line.free) close();
+        },
         { fill: on ? C.pickOn : C.pick, color: on ? "#fff" : C.ink, px: 19, weight: "700" });
     });
   });
