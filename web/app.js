@@ -1,15 +1,16 @@
 import { parseMenu } from "./menu.js";
-import { newLine, lineName, basePrice, orderPennies, tapAddOn, dropAddOn, formatPennies } from "./order.js";
+import { newLine, lineName, basePrice, linePennies, orderPennies, tapAddOn, dropAddOn, formatPennies } from "./order.js";
 
 const canvas = document.getElementById("pos");
 const ctx = canvas.getContext("2d");
 const state = { menu: null, error: null, category: 0, lines: [], selected: -1, recorded: [], popup: null };
 let hits = [];
+let menuW = 0;
 
 const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
-  addOn: "#e8e2f3", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
+  addOn: "#e8e2f3", addOnOn: "#5b3f8c", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
   shade: "rgba(30, 26, 20, 0.45)",
 };
 const PAD = 10;
@@ -55,7 +56,12 @@ function button(x, y, w, h, label, action, { fill = C.tile, color = C.ink, px = 
 
 function addLine(item, size) {
   state.lines.push(newLine(item, size));
-  state.selected = state.lines.length - 1;
+  chooseAddOns(state.lines.length - 1);
+}
+
+function chooseAddOns(i) {
+  state.selected = i;
+  if (state.lines[i].item.addOns.length > 0) state.popup = { kind: "addOns", line: state.lines[i] };
 }
 
 function selectedLine() {
@@ -121,33 +127,11 @@ function lineBlock(line) {
 }
 
 const RH = 28;
-const AB = 48;
 
-function addOnLayout(line, w) {
-  const cols = 2;
-  const bw = (w - 8 * (cols - 1)) / cols;
-  const rows = Math.ceil(line.item.addOns.length / cols);
-  return { cols, bw, height: rows === 0 ? 0 : rows * (AB + 8) + 4 };
+function blockHeight(line) {
+  return lineBlock(line).length * RH + 10;
 }
 
-function blockHeight(line, i, w) {
-  const rows = lineBlock(line).length * RH + 10;
-  return i === state.selected ? rows + addOnLayout(line, w - 44).height : rows;
-}
-
-function drawAddOnButtons(line, x, y, w) {
-  const { cols, bw } = addOnLayout(line, w);
-  line.item.addOns.forEach((a, i) => {
-    const bx = x + (i % cols) * (bw + 8);
-    const by = y + Math.floor(i / cols) * (AB + 8);
-    const count = line.counts[i];
-    const mw = a.each && count > 0 ? AB : 0;
-    const label = mw ? `${a.name} ×${count}` : `+ ${a.name}  ${a.price.text}`;
-    button(bx, by, bw - mw, AB, label, () => tapAddOn(line, i),
-      { fill: count > 0 ? C.on : C.addOn, color: count > 0 ? "#fff" : C.ink, px: 16, weight: "600" });
-    if (mw) button(bx + bw - mw + 4, by, mw - 4, AB, "−", () => dropAddOn(line, i), { px: 26, weight: "700" });
-  });
-}
 
 function visibleRange(heights, space) {
   const n = heights.length;
@@ -176,7 +160,7 @@ function drawOrder(x, y, w, h) {
   if (count === 0) text("Tap an item to start the order", x + 16, y + 76, { px: 17, color: C.muted });
   const footH = 190;
   const top = y + 52;
-  const heights = state.lines.map((line, i) => blockHeight(line, i, w));
+  const heights = state.lines.map(blockHeight);
   const { first, last } = visibleRange(heights, y + h - footH - top);
   let cy = top;
   if (first > 0) {
@@ -188,7 +172,7 @@ function drawOrder(x, y, w, h) {
     const bh = heights[i];
     const on = i === state.selected;
     if (on) rect(x + 6, cy, w - 12, bh - 4, C.select);
-    hit(x + 6, cy, w - 12, bh - 4, () => { state.selected = i; });
+    hit(x + 6, cy, w - 12, bh - 4, () => chooseAddOns(i));
     const rows = lineBlock(line);
     rows.forEach((r, j) => {
       const ry = cy + 4 + j * RH + RH / 2;
@@ -196,7 +180,6 @@ function drawOrder(x, y, w, h) {
       text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : "400", color: r.main ? C.ink : C.muted, maxWidth: w - 110 - (ix - x) });
       text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, color: r.main ? C.ink : C.muted, align: "right" });
     });
-    if (on) drawAddOnButtons(line, x + 22, cy + 4 + rows.length * RH + 4, w - 44);
     cy += bh;
   }
   if (last < count) {
@@ -238,19 +221,61 @@ function askClear() {
   };
 }
 
-function drawPopup(W, H) {
-  const p = state.popup;
+function drawShade(W, H) {
   hits = [];
   ctx.fillStyle = C.shade;
   ctx.fillRect(0, 0, W, H);
   hit(0, 0, W, H, () => {}, true);
-  const pw = Math.min(640, W - 40);
+}
+
+function drawAddOnPopup(W, H) {
+  const line = state.popup.line;
+  const addOns = line.item.addOns;
+  drawShade(W, H);
+  const pw = Math.min(820, menuW - 20);
+  const gap = 48;
+  const cols = Math.min(addOns.length, 3);
+  const rows = Math.ceil(addOns.length / cols);
+  const ob = 96;
+  const minus = 56;
+  const optH = ob + 16 + minus;
+  const ph = 130 + rows * optH + (rows - 1) * gap + 56 + 96 + 32;
+  const px = PAD + (menuW - pw) / 2;
+  const py = Math.max(20, (H - ph) / 2);
+  rect(px, py, pw, ph, C.panel, C.edge);
+  text(lineName(line), px + pw / 2, py + 50, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
+  text(`Line total ${formatPennies(linePennies(line))}`, px + pw / 2, py + 96, { px: 20, color: C.muted, align: "center" });
+  const bw = (pw - 64 - gap * (cols - 1)) / cols;
+  addOns.forEach((a, i) => {
+    const bx = px + 32 + (i % cols) * (bw + gap);
+    const by = py + 130 + Math.floor(i / cols) * (optH + gap);
+    const count = line.counts[i];
+    const label = a.each && count > 0 ? `${a.name} ×${count}` : `${a.name}  ${a.price.text}`;
+    button(bx, by, bw, ob, label, () => tapAddOn(line, i),
+      { fill: count > 0 ? C.addOnOn : C.addOn, color: count > 0 ? "#fff" : C.ink, px: 20, weight: "700" });
+    if (a.each && count > 0) {
+      button(bx + bw / 4, by + ob + 16, bw / 2, minus, "−1", () => dropAddOn(line, i), { px: 22, weight: "700" });
+    }
+  });
+  const chosen = line.counts.some((c) => c > 0);
+  button(px + 32, py + ph - 96 - 32, pw - 64, 96, chosen ? "DONE" : "NO OPTIONS", () => { state.popup = null; },
+    { fill: C.record, color: "#fff", px: 24, weight: "800" });
+}
+
+function drawPopup(W, H) {
+  const p = state.popup;
+  if (p.kind === "addOns") {
+    drawAddOnPopup(W, H);
+    return;
+  }
+  drawShade(W, H);
+  const pw = Math.min(640, menuW - 20);
   const ph = 340;
-  const px = (W - pw) / 2;
+  const px = PAD + (menuW - pw) / 2;
   const py = (H - ph) / 2;
   rect(px, py, pw, ph, C.panel, C.edge);
-  text(p.title, W / 2, py + 64, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
-  text(p.body, W / 2, py + 120, { px: 20, color: C.muted, align: "center", maxWidth: pw - 48 });
+  text(p.title, px + pw / 2, py + 64, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
+  text(p.body, px + pw / 2, py + 120, { px: 20, color: C.muted, align: "center", maxWidth: pw - 48 });
   const gap = 80;
   const n = p.choices.length;
   const bw = (pw - 64 - gap * (n - 1)) / n;
@@ -295,6 +320,7 @@ function draw() {
   if (!state.menu) return;
   const orderW = Math.max(320, Math.round(W * 0.34));
   const mw = W - orderW - PAD * 3;
+  menuW = mw;
   drawTabs(PAD, PAD, mw, 64);
   drawItems(PAD, PAD + 64 + PAD, mw, H - 64 - PAD * 3);
   drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
