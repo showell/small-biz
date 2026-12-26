@@ -106,32 +106,6 @@ function drawItems(x, y, w, h) {
   });
 }
 
-function drawAddOns(x, y, w, h) {
-  rect(x, y, w, h, C.panel, C.edge);
-  const line = selectedLine();
-  if (!line) {
-    text("Tap an item to start a line", x + 14, y + h / 2, { color: C.muted });
-    return;
-  }
-  text(`Add to: ${lineName(line)}`, x + 14, y + 20, { px: 16, color: C.muted, maxWidth: w - 28 });
-  if (line.item.addOns.length === 0) {
-    text("No add-ons for this item", x + 14, y + h * 0.62, { color: C.muted });
-    return;
-  }
-  const by = y + 40;
-  const bh = h - 50;
-  const bw = Math.min(220, (w - 14 - PAD * line.item.addOns.length) / line.item.addOns.length);
-  line.item.addOns.forEach((a, i) => {
-    const bx = x + 14 + i * (bw + PAD);
-    const count = line.counts[i];
-    const label = a.each && count > 0 ? `${a.name} ×${count}` : a.name;
-    const mw = a.each && count > 0 ? 44 : 0;
-    button(bx, by, bw - mw, bh, `${label}  ${a.price.text}`, () => tapAddOn(line, i),
-      { fill: count > 0 ? C.on : C.addOn, color: count > 0 ? "#fff" : C.ink, px: 17, weight: "600" });
-    if (mw) button(bx + bw - mw + 4, by, mw - 4, bh, "−", () => dropAddOn(line, i), { px: 26, weight: "700" });
-  });
-}
-
 function lineBlock(line) {
   const rows = [{ label: lineName(line), price: basePrice(line).text, main: true }];
   line.item.addOns.forEach((a, i) => {
@@ -145,41 +119,88 @@ function lineBlock(line) {
   return rows;
 }
 
+const RH = 28;
+const AB = 48;
+
+function addOnLayout(line, w) {
+  const cols = 2;
+  const bw = (w - 8 * (cols - 1)) / cols;
+  const rows = Math.ceil(line.item.addOns.length / cols);
+  return { cols, bw, height: rows === 0 ? 0 : rows * (AB + 8) + 4 };
+}
+
+function blockHeight(line, i, w) {
+  const rows = lineBlock(line).length * RH + 10;
+  return i === state.selected ? rows + addOnLayout(line, w - 44).height : rows;
+}
+
+function drawAddOnButtons(line, x, y, w) {
+  const { cols, bw } = addOnLayout(line, w);
+  line.item.addOns.forEach((a, i) => {
+    const bx = x + (i % cols) * (bw + 8);
+    const by = y + Math.floor(i / cols) * (AB + 8);
+    const count = line.counts[i];
+    const mw = a.each && count > 0 ? AB : 0;
+    const label = mw ? `${a.name} ×${count}` : `+ ${a.name}  ${a.price.text}`;
+    button(bx, by, bw - mw, AB, label, () => tapAddOn(line, i),
+      { fill: count > 0 ? C.on : C.addOn, color: count > 0 ? "#fff" : C.ink, px: 16, weight: "600" });
+    if (mw) button(bx + bw - mw + 4, by, mw - 4, AB, "−", () => dropAddOn(line, i), { px: 26, weight: "700" });
+  });
+}
+
+function visibleRange(heights, space) {
+  const n = heights.length;
+  let first = n;
+  let used = 0;
+  while (first > 0 && used + heights[first - 1] <= space - (first > 1 ? RH : 0)) {
+    first -= 1;
+    used += heights[first];
+  }
+  if (state.selected < 0 || state.selected >= first) return { first, last: n };
+  first = state.selected;
+  let last = first;
+  used = RH;
+  while (last < n && used + heights[last] <= space - (last < n - 1 ? RH : 0)) {
+    used += heights[last];
+    last += 1;
+  }
+  return { first, last: Math.max(last, first + 1) };
+}
+
 function drawOrder(x, y, w, h) {
   rect(x, y, w, h, C.panel, C.edge);
   const count = state.lines.length;
   text("ORDER", x + 16, y + 26, { px: 20, weight: "800" });
   text(count === 1 ? "1 item" : `${count} items`, x + w - 16, y + 26, { px: 18, color: C.muted, align: "right" });
+  if (count === 0) text("Tap an item to start the order", x + 16, y + 76, { px: 17, color: C.muted });
   const footH = 190;
   const top = y + 52;
-  const bottom = y + h - footH;
-  const RH = 28;
-  const blocks = state.lines.map((line, i) => ({ i, rows: lineBlock(line) }));
-  const heights = blocks.map((b) => b.rows.length * RH + 10);
-  let first = blocks.length;
-  let used = 0;
-  while (first > 0 && used + heights[first - 1] <= bottom - top - (first > 1 ? RH : 0)) {
-    first -= 1;
-    used += heights[first];
-  }
+  const heights = state.lines.map((line, i) => blockHeight(line, i, w));
+  const { first, last } = visibleRange(heights, y + h - footH - top);
   let cy = top;
   if (first > 0) {
     text(`↑ ${first} earlier ${first === 1 ? "line" : "lines"}`, x + 16, cy + RH / 2, { px: 15, color: C.muted });
     cy += RH;
   }
-  blocks.slice(first).forEach((b, k) => {
-    const bh = heights[first + k];
-    const on = b.i === state.selected;
+  for (let i = first; i < last; i += 1) {
+    const line = state.lines[i];
+    const bh = heights[i];
+    const on = i === state.selected;
     if (on) rect(x + 6, cy, w - 12, bh - 4, C.select);
-    b.rows.forEach((r, j) => {
+    hit(x + 6, cy, w - 12, bh - 4, () => { state.selected = i; });
+    const rows = lineBlock(line);
+    rows.forEach((r, j) => {
       const ry = cy + 4 + j * RH + RH / 2;
       const ix = r.main ? x + 16 : x + 34;
       text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : "400", color: r.main ? C.ink : C.muted, maxWidth: w - 110 - (ix - x) });
       text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, color: r.main ? C.ink : C.muted, align: "right" });
     });
-    hit(x, cy, w, bh, () => { state.selected = b.i; });
+    if (on) drawAddOnButtons(line, x + 22, cy + 4 + rows.length * RH + 4, w - 44);
     cy += bh;
-  });
+  }
+  if (last < count) {
+    text(`↓ ${count - last} later ${count - last === 1 ? "line" : "lines"}`, x + 16, cy + RH / 2, { px: 15, color: C.muted });
+  }
   const fy = y + h - footH;
   ctx.fillStyle = C.edge;
   ctx.fillRect(x + 10, fy, w - 20, 1);
@@ -236,26 +257,68 @@ function draw() {
   if (!state.menu) return;
   const orderW = Math.max(320, Math.round(W * 0.34));
   const mw = W - orderW - PAD * 3;
-  const addOnH = 110;
   drawTabs(PAD, PAD, mw, 64);
-  drawItems(PAD, PAD + 64 + PAD, mw, H - 64 - addOnH - PAD * 4);
-  drawAddOns(PAD, H - addOnH - PAD, mw, addOnH);
+  drawItems(PAD, PAD + 64 + PAD, mw, H - 64 - PAD * 3);
   drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
+  drawPressed();
 }
 
-canvas.addEventListener("pointerdown", (e) => {
+const press = { key: null, action: null, until: 0 };
+let pressTimer = 0;
+
+function hitKey(h) {
+  return `${h.x},${h.y},${h.w},${h.h}`;
+}
+
+function drawPressed() {
+  const h = hits.find((r) => hitKey(r) === press.key);
+  if (!h) return;
+  ctx.beginPath();
+  ctx.roundRect(h.x, h.y, h.w, h.h, 8);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+  ctx.fill();
+  ctx.strokeStyle = C.on;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function hitAt(e) {
   const r = canvas.getBoundingClientRect();
   const px = e.clientX - r.left;
   const py = e.clientY - r.top;
   for (let i = hits.length - 1; i >= 0; i -= 1) {
     const h = hits[i];
-    if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) {
-      h.action();
-      draw();
-      return;
-    }
+    if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) return h;
   }
+  return null;
+}
+
+function release() {
+  clearTimeout(pressTimer);
+  press.key = null;
+  press.action = null;
+  draw();
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  const h = hitAt(e);
+  clearTimeout(pressTimer);
+  press.key = h ? hitKey(h) : null;
+  press.action = h ? h.action : null;
+  press.until = performance.now() + 150;
+  if (h) canvas.setPointerCapture(e.pointerId);
+  draw();
 });
+canvas.addEventListener("pointerup", (e) => {
+  if (!press.key) return;
+  const h = hitAt(e);
+  const action = h && hitKey(h) === press.key ? press.action : null;
+  const wait = Math.max(0, press.until - performance.now());
+  if (action) action();
+  draw();
+  pressTimer = setTimeout(release, wait);
+});
+canvas.addEventListener("pointercancel", release);
 window.addEventListener("resize", draw);
 
 fetch("kava-shop.menu", { cache: "no-store" })

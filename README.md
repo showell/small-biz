@@ -9,7 +9,9 @@ The code here was written by AI coding agents (Claude), with human supervision.
 - `web/kava-shop.menu`: the menu, in the language described in [docs/MENU.md](docs/MENU.md).
 - `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
 - `web/app.js`: the canvas UI. Categories and items are on the left. The running order
-  is always on the right, so a cashier sees every line before recording the order.
+  is always on the right, so a cashier sees every line before recording the order. The
+  selected line opens in place with its add-on buttons, so a forgotten add-on goes onto
+  any earlier line. A press darkens its button at once and acts on release over it.
 - `main.go`: the server.
 
 Orders live in memory only, for one customer, until persistence is added.

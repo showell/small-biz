@@ -44,10 +44,11 @@ try {
   await send("Page.navigate", { url });
   await sleep(1500);
   for (const c of clicks) {
-    const [x, y] = c.split(",").map(Number);
-    await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
-    await sleep(80);
+    const [x, y, hold] = c.split(",");
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: Number(x), y: Number(y), button: "left", clickCount: 1 });
+    if (hold === "hold") continue;
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: Number(x), y: Number(y), button: "left", clickCount: 1 });
+    await sleep(250);
   }
   const shot = await send("Page.captureScreenshot", { format: "png" });
   writeFileSync(out, Buffer.from(shot.result.data, "base64"));

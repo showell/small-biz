@@ -4,7 +4,8 @@
 -- mount) over its DevTools socket, at 1280x800.
 --
 --   shale scripts/screenshot.shale
---   ... name=order clicks=206,162/134,755   clicks as x,y pairs, / between
+--   ... name=order clicks=206,162/134,755   clicks as x,y pairs, / between;
+--                                            x,y,hold presses without letting go
 --   ... port=9302
 
 local CHROME = "tools:chrome-headless-shell-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell"
