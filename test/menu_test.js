@@ -5,14 +5,33 @@ import { isScheduled, bogoSpecial, formatWhen } from "../web/specials.js";
 import { newLine, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
-assert.deepEqual(menu.categories.map((c) => c.name), ["HOUSE KRATOM TEA", "KAVA BOWLS", "COFFEE DRINKS", "SODAS"]);
-const tea = menu.categories[0].items[0];
+assert.deepEqual(menu.categories.map((c) => [c.name, c.row, !!c.fake]), [
+  ["KAVA", 0, false], ["HOUSE KRATOM TEA", 0, false], ["HOUSE MIXED DRINKS", 0, false], ["SHOTS", 0, false],
+  ["SELTZERS", 1, false], ["BY THE GALLON", 1, false], ["HOT", 1, true], ["ICED", 1, true]]);
+const shell = menu.categories[0].items[0];
+assert.deepEqual(shell.sizes.map((s) => s.name), ["Single", "Double", "Triple"]);
+const tea = menu.categories[1].items[0];
 assert.equal(tea.name, "House Tea");
 assert.deepEqual(tea.sizes.map((s) => [s.name, s.price.text, s.price.pennies]), [["12oz", "6.00", 600], ["20oz", "8.00", 800]]);
 assert.deepEqual(tea.addOns.map((a) => [a.name, a.price.text, a.each]), [["Creamer", ".50", false], ["Flavor Shot", ".50", true]]);
-const colada = menu.categories[1].items[2];
+assert.deepEqual(tea.choices, [["Red", "Green", "White"]]);
+assert.equal(tea.fake, false);
+const kratomAid = menu.categories[2].items[0];
+assert.equal(kratomAid.price.pennies, 700);
+assert.equal(kratomAid.choices, null);
+const mitra9 = menu.categories[4].items[0];
+assert.equal(mitra9.choices.length, 2);
+assert.equal(mitra9.choices.flat().length, 9);
+const gallon = menu.categories[5].items[0];
+assert.deepEqual(gallon.sizes.map((s) => [s.name, s.note]), [["1/2 Gallon", "64 oz"], ["Gallon", "128 oz"]]);
+assert.deepEqual(gallon.choices, [["Red", "Green", "White"]]);
+assert.equal(menu.categories[6].items[1].fake, true);
+const colada = parseMenu("CATEGORY A\n  ITEM Colada COSTS 9.00\n    ADD Extra Coconut COSTS .50\n").categories[0].items[0];
 assert.deepEqual(colada.addOns.map((a) => a.name), ["Extra Coconut"]);
-assert.equal(menu.categories[1].items[1].price.pennies, 400);
+const fakeOne = parseMenu("CATEGORY A\n  FAKE ITEM B COSTS 1\n  ITEM C COSTS 2\n").categories[0].items;
+assert.deepEqual(fakeOne.map((x) => x.fake), [true, false]);
+const shared = parseMenu("CATEGORY A\n  CHOOSE X OR Y Z\n  /\n  CHOOSE W\n  ITEM B COSTS 1\n").categories[0].items[0];
+assert.deepEqual(shared.choices, [["X", "Y Z"], ["W"]]);
 
 for (const [t, p] of [["6", 600], ["6.00", 600], [".50", 50], ["0.50", 50], ["999.99", 99999], ["0", 0]]) {
   assert.equal(parsePrice(t, 1).pennies, p, t);
@@ -50,6 +69,17 @@ const refused = [
   ["CATEGORY A\n  ITEM B COSTS 3\nCATEGORY C\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 7am TO 9am\n", 6, "more than one category"],
   ["CATEGORY A\n  ITEM B COSTS 6.5\n", 2, "two decimal"],
   ["  ITEM B COSTS 3\n", 1, "needs a CATEGORY"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n    CHOOSE X OR\n", 3, "before and after each OR"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n    CHOOSE X OR Other\n", 3, "always offered"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n    CHOOSE X\n    CHOOSE X\n", 4, "appears twice"],
+  ["CATEGORY A\n  CHOOSE X\n  ITEM B COSTS 3\n    CHOOSE Y\n", 4, "already gives"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n    /\n", 3, "between two CHOOSE"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n    CHOOSE X\n    /\n", 2, "ends with a /"],
+  ["/\nCATEGORY A\n  ITEM B COSTS 3\n", 1, "between two categories"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n/\n/\nCATEGORY C\n  ITEM D COSTS 3\n", 4, "two / lines"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n/\n", 4, "ends the categories"],
+  ["CATEGORY A\n  FAKE SIZE B COSTS 3\n", 2, "FAKE goes before"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n/ x\n", 3, "stands alone"],
 ];
 for (const [t, line, why] of refused) {
   assert.throws(() => parseMenu(t), (e) => e.line === line && e.message.includes(why), JSON.stringify(t));
@@ -69,12 +99,14 @@ setCount(line, 0, 0);
 setCount(line, 1, -1);
 assert.deepEqual(line.counts, [0, 0]);
 assert.equal(orderPennies([line, newLine(colada, null)]), 800 + 900);
+assert.equal(line.choice, null);
 assert.deepEqual([5, 50, 600, 1825, 99999].map(formatPennies), ["0.05", "0.50", "6.00", "18.25", "999.99"]);
 
 assert.equal(parseMenu("CATEGORY COFFEE TO GO\n  ITEM Latte COSTS 5\n").categories[0].name, "COFFEE TO GO");
 assert.deepEqual(["12am", "7am", "12pm", "5:30pm", "11:59pm"].map((t) => parseTime(t, 1)), [0, 420, 720, 1050, 1439]);
 
-const [tuesday, happy] = menu.specials;
+const [tuesday] = menu.specials;
+const happy = parseMenu("CATEGORY K\n  ITEM Kava Shell COSTS 4\nSPECIAL Weekday Happy Hour\n  BOGO Kava Shell\n  WHEN MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY 4pm TO 6pm\n").specials[0];
 assert.equal(tuesday.name, "Tuesday Morning Tea");
 assert.deepEqual(tuesday.bogo.map((b) => [b.name, b.item.name, b.size]), [["12oz House Tea", "House Tea", 0], ["20oz House Tea", "House Tea", 1]]);
 assert.equal(formatWhen(tuesday.when[0]), "Tuesday 7am to 10am");
@@ -88,7 +120,7 @@ assert.equal(isScheduled(tuesday, new Date(2026, 11, 30, 8, 0)), false);
 assert.equal(bogoSpecial([tuesday, happy], tea, 0), tuesday);
 assert.equal(bogoSpecial([tuesday, happy], tea, 1), tuesday);
 assert.equal(bogoSpecial([happy], tea, 0), null);
-assert.equal(bogoSpecial([tuesday, happy], menu.categories[1].items[1], null), happy);
+assert.equal(bogoSpecial([tuesday, happy], happy.bogo[0].item, null), happy);
 const paid = newLine(tea, 0);
 const free = newLine(tea, 0, { special: tuesday.name, with: paid });
 assert.equal(paid.served, true);

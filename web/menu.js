@@ -85,12 +85,24 @@ function resolveTarget(categories, name, n) {
   return found[0];
 }
 
+function readOptions(words, n) {
+  const options = [[]];
+  for (const w of words) {
+    if (w === "OR") options.push([]);
+    else options[options.length - 1].push(w);
+  }
+  if (options.some((o) => o.length === 0)) throw new MenuError(n, "CHOOSE needs an option before and after each OR");
+  return options.map((o) => readName(o, n, "CHOOSE"));
+}
+
 export function parseMenu(text) {
   const categories = [];
   const specials = [];
   let category = null;
   let item = null;
   let special = null;
+  let row = 0;
+  let rowBreak = false;
 
   function closeItem() {
     if (!item) return;
@@ -98,6 +110,8 @@ export function parseMenu(text) {
       throw new MenuError(item.line, `ITEM ${item.name} needs a COSTS or at least two SIZE lines`);
     }
     item.addOns = [...category.addOns, ...item.addOns];
+    item.choices = item.choices || category.choices;
+    item.fake = item.fake || category.fake;
     item = null;
   }
 
@@ -123,8 +137,20 @@ export function parseMenu(text) {
     if (line === "") return;
     if (line.includes("\t")) throw new MenuError(n, "indent with spaces, not tabs");
     const indent = line.length - line.trimStart().length;
-    const [keyword, ...words] = line.trim().split(/ +/);
-    if (special && keyword !== "SPECIAL" && keyword !== "CATEGORY") {
+    let [keyword, ...words] = line.trim().split(/ +/);
+    let fake = false;
+    if (keyword === "FAKE") {
+      if (words[0] !== "CATEGORY" && words[0] !== "ITEM") throw new MenuError(n, "FAKE goes before CATEGORY or ITEM");
+      fake = true;
+      [keyword, ...words] = words;
+    }
+    if (keyword === "/" && words.length > 0) throw new MenuError(n, "a / stands alone on its line");
+    if (keyword === "/" && indent === 0) {
+      closeCategory();
+      if (categories.length === 0) throw new MenuError(n, "a / goes between two categories");
+      if (rowBreak) throw new MenuError(n, "two / lines in a row");
+      rowBreak = true;
+    } else if (special && keyword !== "SPECIAL" && keyword !== "CATEGORY") {
       checkIndent(n, keyword, indent, 2, "under SPECIAL");
       if (keyword === "BOGO") {
         const name = readName(words, n, keyword);
@@ -147,7 +173,9 @@ export function parseMenu(text) {
       closeCategory();
       const name = readName(words, n, keyword);
       checkUnique(categories, name, n, "CATEGORY");
-      category = { name, line: n, addOns: [], items: [] };
+      if (rowBreak) row += 1;
+      rowBreak = false;
+      category = { name, line: n, addOns: [], items: [], choices: null, row, fake };
       categories.push(category);
     } else if (keyword === "ITEM") {
       if (!category) throw new MenuError(n, "an ITEM needs a CATEGORY above it");
@@ -155,16 +183,18 @@ export function parseMenu(text) {
       closeItem();
       const { name, price } = readCost(words, n, keyword);
       checkUnique(category.items, name, n, "ITEM");
-      item = { name, line: n, price, sizes: [], addOns: [] };
+      item = { name, line: n, price, sizes: [], addOns: [], choices: null, fake };
       category.items.push(item);
     } else if (keyword === "SIZE") {
       if (!item) throw new MenuError(n, "a SIZE needs an ITEM above it");
       checkIndent(n, keyword, indent, 4, "under ITEM");
       if (item.price !== null) throw new MenuError(n, `ITEM ${item.name} has its own COSTS, so it takes no SIZE`);
-      const { name, price } = readCost(words, n, keyword);
-      if (price === null) throw new MenuError(n, "a SIZE needs COSTS");
+      const cost = readCost(words, n, keyword);
+      if (cost.price === null) throw new MenuError(n, "a SIZE needs COSTS");
+      const noted = /^(.*\S)\s*\((.+)\)$/.exec(cost.name);
+      const name = noted ? noted[1] : cost.name;
       checkUnique(item.sizes, name, n, "SIZE");
-      item.sizes.push({ name, price });
+      item.sizes.push({ name, note: noted ? noted[2] : null, price: cost.price });
     } else if (keyword === "ADD") {
       if (!category) throw new MenuError(n, "an ADD needs a CATEGORY above it");
       const { name, price, each } = readCost(words, n, keyword);
@@ -181,14 +211,50 @@ export function parseMenu(text) {
         checkUnique([...category.addOns, ...item.addOns], name, n, "ADD");
         item.addOns.push({ name, price, each });
       }
+    } else if (keyword === "CHOOSE" || keyword === "/") {
+      if (!category) throw new MenuError(n, `a ${keyword} needs a CATEGORY above it`);
+      let target = item;
+      if (indent === 2) {
+        if (category.items.length > 0) {
+          throw new MenuError(n, `a category's ${keyword} comes before its first ITEM (indent 4 to give it to one ITEM)`);
+        }
+        target = category;
+      } else {
+        checkIndent(n, keyword, indent, 4, "under ITEM");
+        if (!item) throw new MenuError(n, `a ${keyword} indented 4 needs an ITEM above it`);
+        if (category.choices) throw new MenuError(n, `CATEGORY ${category.name} already gives its items a CHOOSE`);
+      }
+      if (keyword === "/") {
+        if (!target.choices || target.choices[target.choices.length - 1].length === 0) {
+          throw new MenuError(n, "a / here goes between two CHOOSE lines");
+        }
+        target.choices.push([]);
+      } else {
+        if (!target.choices) target.choices = [[]];
+        const all = target.choices.flat();
+        for (const option of readOptions(words, n)) {
+          if (option === "Other") throw new MenuError(n, "Other is always offered, so leave it out");
+          if (all.includes(option)) throw new MenuError(n, `option "${option}" appears twice`);
+          all.push(option);
+          target.choices[target.choices.length - 1].push(option);
+        }
+      }
     } else {
-      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE, ADD or SPECIAL, not "${keyword}"`);
+      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE, ADD, CHOOSE, SPECIAL, FAKE or /, not "${keyword}"`);
     }
   });
   closeCategory();
   if (categories.length === 0) throw new MenuError(1, "the menu has no CATEGORY");
+  if (rowBreak) throw new MenuError(text.split("\n").length, "a / ends the categories; it goes between two");
+  for (const c of categories) {
+    for (const it of c.items) {
+      if (it.choices && it.choices[it.choices.length - 1].length === 0) {
+        throw new MenuError(it.line, `the CHOOSE of ${it.name} ends with a /`);
+      }
+    }
+  }
   return {
-    categories: categories.map(({ name, items }) => ({ name, items })),
+    categories: categories.map(({ name, items, row, fake }) => ({ name, items, row, fake })),
     specials: specials.map(({ name, bogo, when }) => ({
       name,
       when,

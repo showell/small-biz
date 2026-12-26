@@ -13,7 +13,7 @@ CATEGORY HOUSE KRATOM TEA
 
 ## Lines
 
-- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE`, `ADD`, or for a special, `SPECIAL`, `BOGO` or `WHEN`.
+- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE`, `ADD`, `CHOOSE`, or for a special, `SPECIAL`, `BOGO` or `WHEN`. `FAKE` may come before `CATEGORY` or `ITEM`, and a line holding only `/` breaks a list into rows.
 - Blank lines are allowed anywhere. There is no other punctuation.
 - Keywords are all caps, and only the leading word of a line is read as one, so `ITEM Large Latte` and `CATEGORY COFFEE TO GO` are fine.
 - `COSTS` and `EACH`, which come mid-line, can't be part of a name.
@@ -33,10 +33,20 @@ CATEGORY HOUSE KRATOM TEA
   - sizes within their item;
   - add-ons within an item, counting the category's.
 
+## Rows: `/`
+
+A line holding only `/` breaks a list wherever the owner wants (Steve, 12-26: "a \"/\" should be used whenever the owner wants to break apart lists"):
+
+- at 0 spaces, between two categories, it starts a new row of category tabs;
+- between two `CHOOSE` lines, it starts a new row of option buttons.
+
+A `/` inside a name, as in `1/2 Gallon`, is just part of the name.
+
 ## Items, sizes and add-ons
 
 - An item has either its own `COSTS`, or at least two `SIZE` lines.
 - A size's name (`12oz`) is what the cashier taps and the receipt prints, as in "12oz House Tea".
+- A note in parentheses at the end of a size, as in `SIZE Gallon (128 oz) COSTS 35.00`, shows on the size's button but not in the line's name.
 - `ADD Creamer COSTS .50` is taken once or not at all.
 - `EACH` makes an add-on counted: an order records how many flavor shots, not which flavors.
 
@@ -48,6 +58,25 @@ CATEGORY HOUSE KRATOM TEA
 - A price has at most three digits before the dot, so nothing tops 999.99.
 - Inside the program a price is a whole number of pennies. It also keeps the text it was written with, because that text is what the receipt prints: `.50` prints as `.50`.
 - Totals are computed in pennies and printed with two decimals.
+
+## Choices: `CHOOSE`
+
+```
+  ITEM House Tea
+    SIZE 12oz COSTS 6.00
+    SIZE 20oz COSTS 8.00
+    CHOOSE Red OR Green OR White
+```
+
+- A `CHOOSE` is a free pick-one list. Options are separated by `OR`, so an option can be several words.
+- More `CHOOSE` lines under the same item add options to the same list.
+- At 4 spaces it belongs to one `ITEM`; at 2, before the category's first `ITEM`, to every item in the category. An item can't have both.
+- The popup always adds an **Other** option (Steve, 12-26: for a drink "served but forgot to record" or "Red/Green mixes that don't matter for charging"), so the menu never lists it.
+- The cashier must pick one before closing the popup. The pick goes in the line's name: "12oz House Tea, Green".
+
+## Training items: `FAKE`
+
+`FAKE CATEGORY` or `FAKE ITEM` marks items that aren't really sold, so the owner can punch in a menu before its prices are real. A fake item carries a FAKE badge on its tile and its order lines; otherwise it works like any other.
 
 ## Specials
 

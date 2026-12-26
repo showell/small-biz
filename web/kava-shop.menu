@@ -1,20 +1,52 @@
+CATEGORY KAVA
+  ADD Creamer COSTS .50
+  ADD Flavor Shot COSTS .50 EACH
+  ITEM Shell
+    SIZE Single COSTS 4.00
+    SIZE Double COSTS 7.00
+    SIZE Triple COSTS 11.00
+
 CATEGORY HOUSE KRATOM TEA
   ADD Creamer COSTS .50
   ADD Flavor Shot COSTS .50 EACH
   ITEM House Tea
     SIZE 12oz COSTS 6.00
     SIZE 20oz COSTS 8.00
-  ITEM Gold Reserve Tea
-    SIZE 12oz COSTS 7.00
-    SIZE 20oz COSTS 10.00
+    CHOOSE Red OR Green OR White
 
-CATEGORY KAVA BOWLS
-  ITEM Traditional Kava Bowl COSTS 8.00
-  ITEM Kava Shell COSTS 4
-  ITEM Kava Colada COSTS 9.00
-    ADD Extra Coconut COSTS .50
+CATEGORY HOUSE MIXED DRINKS
+  ITEM Kratom-Aid COSTS 7.00
+  ITEM Dirty Soda COSTS 6.00
 
-CATEGORY COFFEE DRINKS
+CATEGORY SHOTS
+  ITEM Kava Shot COSTS 5.00
+  ITEM Kratom Shot COSTS 5.00
+  ITEM Mitra Kratom Shot COSTS 8.25
+    CHOOSE Crimson Spark OR Purple Rush
+  ITEM Kava Vial COSTS 15.00
+  ITEM Kratom Vial COSTS 20.00
+  ITEM Jell-o Shot COSTS 4.00
+
+/
+
+CATEGORY SELTZERS
+  ITEM Mitra 9 COSTS 7.75
+    CHOOSE Tropical OR Tangerine OR Cream Soda OR Berry OR Black Cherry
+    /
+    CHOOSE Dragon Fruit OR Midnight Cola OR Root Beer OR Citrus Sun
+  ITEM White Rabbit COSTS 8.25
+    CHOOSE Root Beer OR Dr. Rabbit OR Lemon Iced Tea
+
+CATEGORY BY THE GALLON
+  ITEM House Tea
+    SIZE 1/2 Gallon (64 oz) COSTS 25.00
+    SIZE Gallon (128 oz) COSTS 35.00
+    CHOOSE Red OR Green OR White
+  ITEM Kava
+    SIZE 1/2 Gallon (64 oz) COSTS 40.00
+    SIZE Gallon (128 oz) COSTS 65.00
+
+FAKE CATEGORY HOT
   ADD Flavor Shot COSTS .50 EACH
   ADD Oat Milk COSTS .50
   ITEM Drip Coffee
@@ -23,20 +55,24 @@ CATEGORY COFFEE DRINKS
   ITEM Latte
     SIZE 12oz COSTS 4.50
     SIZE 16oz COSTS 5.25
-  ITEM Cold Brew
+  ITEM Hot Chocolate
     SIZE 12oz COSTS 4.00
-    SIZE 20oz COSTS 5.00
+    SIZE 16oz COSTS 4.75
 
-CATEGORY SODAS
-  ITEM Mexican Coke COSTS 3.50
-  ITEM Ginger Beer COSTS 3.50
-  ITEM Sparkling Water COSTS 2
+FAKE CATEGORY ICED
+  ADD Flavor Shot COSTS .50 EACH
+  ADD Oat Milk COSTS .50
+  ITEM Iced Coffee
+    SIZE 16oz COSTS 3.75
+    SIZE 20oz COSTS 4.50
+  ITEM Iced Latte
+    SIZE 16oz COSTS 5.25
+    SIZE 20oz COSTS 6.00
+  ITEM Cold Brew
+    SIZE 16oz COSTS 4.50
+    SIZE 20oz COSTS 5.25
 
 SPECIAL Tuesday Morning Tea
   BOGO 12oz House Tea
   BOGO 20oz House Tea
   WHEN TUESDAY 7am TO 10am
-
-SPECIAL Weekday Happy Hour
-  BOGO Kava Shell
-  WHEN MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY 4pm TO 6pm

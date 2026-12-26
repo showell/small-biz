@@ -12,7 +12,7 @@ const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
   addOn: "#e8e2f3", addOnOn: "#5b3f8c", no: "#5f5a52", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
-  shade: "rgba(30, 26, 20, 0.45)", deal: "#2f6f3e", dealBg: "#d8ecd9", later: "#d98a1c",
+  shade: "rgba(30, 26, 20, 0.45)", fake: "#8a8378", pickOn: "#2c5d8a", pick: "#e1ebf4", deal: "#2f6f3e", dealBg: "#d8ecd9", later: "#d98a1c",
 };
 const PAD = 10;
 
@@ -150,34 +150,54 @@ function addLine(item, size) {
 function chooseAddOns(i) {
   state.selected = i;
   const line = state.lines[i];
-  if (line.item.addOns.length > 0 || line.free || freePartner(line)) state.popup = { kind: "addOns", line };
+  if (line.item.addOns.length > 0 || line.item.choices || line.free || freePartner(line)) state.popup = { kind: "addOns", line };
 }
 
 function selectedLine() {
   return state.lines[state.selected] || null;
 }
 
-function drawTabs(x, y, w, h) {
-  const cats = state.menu.categories;
-  const tw = (w - PAD * (cats.length - 1)) / cats.length;
-  cats.forEach((cat, i) => {
-    const on = i === state.category;
-    button(x + i * (tw + PAD), y, tw, h, cat.name, () => { state.category = i; },
-      { fill: on ? C.on : C.tab, color: on ? "#fff" : C.ink, px: 17, weight: "700" });
-  });
+function tabRows() {
+  return Math.max(...state.menu.categories.map((c) => c.row)) + 1;
+}
+
+function tabsHeight() {
+  const rows = tabRows();
+  return rows === 1 ? 64 : rows * 52 + (rows - 1) * 8;
+}
+
+function drawTabs(x, y, w) {
+  const rows = tabRows();
+  const th = rows === 1 ? 64 : 52;
+  for (let r = 0; r < rows; r += 1) {
+    const cats = state.menu.categories.map((cat, i) => ({ cat, i })).filter((c) => c.cat.row === r);
+    const tw = (w - PAD * (cats.length - 1)) / cats.length;
+    cats.forEach(({ cat, i }, k) => {
+      const on = i === state.category;
+      button(x + k * (tw + PAD), y + r * (th + 8), tw, th, cat.name, () => { state.category = i; },
+        { fill: on ? C.on : C.tab, color: on ? "#fff" : C.ink, px: 17, weight: "700" });
+    });
+  }
+}
+
+function fakePill(x, y) {
+  rect(x - 52, y, 46, 22, C.fake);
+  text("FAKE", x - 29, y + 11, { px: 12, weight: "800", color: "#fff", align: "center" });
 }
 
 function drawTile(item, x, y, w, h) {
   if (item.sizes.length === 0) {
     rect(x, y, w, h, C.tile, C.edge);
     text(item.name, x + 12, y + h * 0.36, { px: 20, weight: "600", maxWidth: w - 24 });
+    if (item.fake) fakePill(x + 64, y + h - 32);
     text(item.price.text, x + w - 12, y + h * 0.72, { px: 20, color: C.muted, align: "right" });
     if (onDeal(item, null)) badge(x + w, y + 8);
     hit(x, y, w, h, () => addLine(item, null));
     return;
   }
   rect(x, y, w, h, C.tile, C.edge);
-  text(item.name, x + 12, y + 22, { px: 20, weight: "600", maxWidth: w - 24 });
+  text(item.name, x + 12, y + 22, { px: 20, weight: "600", maxWidth: w - (item.fake ? 84 : 24) });
+  if (item.fake) fakePill(x + w - 4, y + 10);
   const top = y + 44;
   const sh = h - 44 - 8;
   const n = item.sizes.length;
@@ -185,8 +205,14 @@ function drawTile(item, x, y, w, h) {
   item.sizes.forEach((size, i) => {
     const sx = x + 8 + i * (sw + 6);
     rect(sx, top, sw, sh, C.size, C.edge);
-    text(size.name, sx + sw / 2, top + sh * 0.34, { px: 18, weight: "700", align: "center", maxWidth: sw - 8 });
-    text(size.price.text, sx + sw / 2, top + sh * 0.72, { px: 17, color: C.muted, align: "center" });
+    if (size.note) {
+      text(size.name, sx + sw / 2, top + sh * 0.24, { px: 17, weight: "700", align: "center", maxWidth: sw - 8 });
+      text(size.note, sx + sw / 2, top + sh * 0.5, { px: 13, color: C.muted, align: "center", maxWidth: sw - 8 });
+      text(size.price.text, sx + sw / 2, top + sh * 0.77, { px: 16, color: C.muted, align: "center" });
+    } else {
+      text(size.name, sx + sw / 2, top + sh * 0.34, { px: 18, weight: "700", align: "center", maxWidth: sw - 8 });
+      text(size.price.text, sx + sw / 2, top + sh * 0.72, { px: 17, color: C.muted, align: "center" });
+    }
     if (onDeal(item, i)) badge(sx + sw, top - 11);
     hit(sx, top, sw, sh, () => addLine(item, i));
   });
@@ -215,6 +241,7 @@ function lineBlock(line) {
     });
   });
   if (line.free) rows.push({ label: "BOGO: already paid", price: "", deal: true });
+  if (line.item.fake) rows.push({ label: "FAKE item, for training", price: "" });
   return rows;
 }
 
@@ -293,7 +320,7 @@ function drawOrder(x, y, w, h) {
   const by = fy + 64;
   const bw = (w - 32 - 2 * PAD) / 3;
   const bh = 64;
-  button(x + 16, by, bw, bh, "REMOVE", selectedLine() ? removeSelected : null,
+  button(x + 16, by, bw, bh, "REMOVE", selectedLine() ? askRemove : null,
     { fill: selectedLine() ? C.pink : C.tile, color: selectedLine() ? C.danger : C.edge, weight: "700" });
   button(x + 16 + bw + PAD, by, bw, bh, "CLEAR", count ? askClear : null,
     { fill: count ? C.pink : C.tile, color: count ? C.danger : C.edge, weight: "700" });
@@ -313,6 +340,19 @@ function removeSelected() {
   const line = state.lines[state.selected];
   state.lines = state.lines.filter((l) => l !== line && !(l.free && l.free.with === line));
   state.selected = Math.min(state.selected, state.lines.length - 1);
+}
+
+function askRemove() {
+  const line = selectedLine();
+  const partner = freePartner(line);
+  state.popup = {
+    title: `Remove ${lineName(line)}?`,
+    body: partner ? `Its free ${lineName(partner)} goes too.` : `${formatPennies(linePennies(line))} comes off the order.`,
+    choices: [
+      { label: "NEVER MIND", action: () => {} },
+      { label: "I AM SURE, REMOVE IT!", action: removeSelected, danger: true },
+    ],
+  };
 }
 
 function askClear() {
@@ -361,25 +401,54 @@ function drawServeChoice(line, x, y, h) {
     { fill: line.served ? C.tile : C.later, color: line.served ? C.edge : "#fff", px: 22, weight: "800" });
 }
 
+function choiceRows(item) {
+  if (!item.choices) return [];
+  const rows = item.choices.map((r) => [...r]);
+  rows[rows.length - 1].push("Other");
+  return rows;
+}
+
+function drawChoices(line, x, y, w) {
+  const bh = 60;
+  const gap = 14;
+  choiceRows(line.item).forEach((options, r) => {
+    const bw = (w - gap * (options.length - 1)) / options.length;
+    options.forEach((option, k) => {
+      const on = line.choice === option;
+      button(x + k * (bw + gap), y + r * (bh + gap), bw, bh, on ? `✓ ${option}` : option, () => { line.choice = option; },
+        { fill: on ? C.pickOn : C.pick, color: on ? "#fff" : C.ink, px: 19, weight: "700" });
+    });
+  });
+  return choiceRows(line.item).length * (bh + gap);
+}
+
 function drawAddOnPopup() {
   const line = state.popup.line;
   const addOns = line.item.addOns;
   const bogo = freePartner(line) !== null;
   const rows = addOns.length + (line.free ? 1 : 0);
   const pw = Math.min(820, menuW - 20);
-  const rowH = 88;
-  const gap = 28;
-  const ph = 130 + rows * (rowH + gap) - gap + 48 + 96 + 32;
+  const rowH = 80;
+  const gap = 20;
+  const choicesH = choiceRows(line.item).length * 74;
+  const ph = 124 + choicesH + 88 + 28 + rows * (rowH + gap) + 12;
   const px = PAD + (menuW - pw) / 2;
-  const py = Math.max(20, (window.innerHeight - ph) / 2);
+  const py = Math.max(12, (window.innerHeight - ph) / 2);
   rect(px, py, pw, ph, C.panel, C.edge);
-  text(line.free ? `Free ${lineName(line)}` : lineName(line), px + pw / 2, py + 50,
+  text(line.free ? `Free ${lineName(line)}` : lineName(line), px + pw / 2, py + 46,
     { px: 30, weight: "800", align: "center", color: line.free ? C.deal : C.ink, maxWidth: pw - 48 });
   const total = formatPennies(linePennies(line));
   const sub = bogo ? `BOGO: tell the customer they get a second one free!  Line total ${total}`
     : line.free ? `BOGO, already paid.  Add-ons ${total}` : `Line total ${total}`;
-  text(sub, px + pw / 2, py + 96, { px: 20, weight: bogo ? "800" : "500", color: bogo ? C.deal : C.muted, align: "center", maxWidth: pw - 48 });
-  let ry = py + 130;
+  text(sub, px + pw / 2, py + 90, { px: 20, weight: bogo ? "800" : "500", color: bogo ? C.deal : C.muted, align: "center", maxWidth: pw - 48 });
+  let ry = py + 124;
+  ry += drawChoices(line, px + 32, ry, pw - 64);
+  const picked = !line.item.choices || line.choice !== null;
+  const chosen = line.counts.some((c) => c > 0);
+  const label = !picked ? "PICK ONE ABOVE" : chosen ? "DONE" : addOns.length > 0 ? "NO OPTIONS" : "DONE";
+  button(px + 32, ry, pw - 64, 88, label, picked ? () => { state.popup = null; } : null,
+    { fill: picked ? C.record : C.tab, color: picked ? "#fff" : C.muted, px: 24, weight: "800" });
+  ry += 88 + 28;
   const controlsX = px + pw - 32 - 340;
   addOns.forEach((a, i) => {
     text(a.name, px + 32, ry + rowH * 0.36, { px: 24, weight: "700", maxWidth: controlsX - px - 48 });
@@ -393,10 +462,6 @@ function drawAddOnPopup() {
     text("Already paid", px + 32, ry + rowH * 0.74, { px: 18, color: C.muted });
     drawServeChoice(line, controlsX, ry, rowH);
   }
-  const chosen = line.counts.some((c) => c > 0);
-  const label = chosen ? "DONE" : addOns.length > 0 ? "NO OPTIONS" : "GOT IT";
-  button(px + 32, py + ph - 96 - 32, pw - 64, 96, label, () => { state.popup = null; },
-    { fill: C.record, color: "#fff", px: 24, weight: "800" });
 }
 
 function drawPopup(W, H) {
@@ -500,8 +565,9 @@ function draw() {
   const orderW = Math.max(320, Math.round(W * 0.34));
   const mw = W - orderW - PAD * 3;
   menuW = mw;
-  drawTabs(PAD, PAD, mw, 64);
-  drawItems(PAD, PAD + 64 + PAD, mw, H - 64 - PAD * 3);
+  const tabsH = tabsHeight();
+  drawTabs(PAD, PAD, mw);
+  drawItems(PAD, PAD + tabsH + PAD, mw, H - tabsH - PAD * 3);
   drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
   if (state.popup) drawPopup(W, H);
   drawPressed();

@@ -1,9 +1,10 @@
 export function newLine(item, size, free = null) {
-  return { item, size, counts: item.addOns.map(() => 0), served: !free, free };
+  return { item, size, counts: item.addOns.map(() => 0), choice: null, served: !free, free };
 }
 
 export function lineName(line) {
-  return line.size === null ? line.item.name : `${line.item.sizes[line.size].name} ${line.item.name}`;
+  const name = line.size === null ? line.item.name : `${line.item.sizes[line.size].name} ${line.item.name}`;
+  return line.choice ? `${name}, ${line.choice}` : name;
 }
 
 export function basePrice(line) {

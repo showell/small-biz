@@ -13,7 +13,7 @@ The code here was written by AI coding agents (Claude), with human supervision.
   is always on the right, so a cashier sees every line before recording the order. Popups
   sit over the menu side, so the order stays in view. Adding an item with add-ons, or
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
-  any earlier line. CLEAR asks in a popup too; dangerous buttons are pink. A press
+  any earlier line. CLEAR and REMOVE ask in a popup too; dangerous buttons are pink. A press
   darkens its button at once and acts on release over it. ADMIN opens the specials
   screen, where any cashier can turn a special on outside its window. Each line has a
   served icon, a check for DONE or a clock for LATER (a BOGO's free drink starts LATER;
