@@ -1,7 +1,7 @@
 import { parseMenu } from "./menu.js";
 import { lineName, basePrice, orderPennies, formatPennies } from "./order.js";
 import { ctx, C, PAD, text, rect, hit, button, pill, servedIcon, startFrame, drawPressed, listen } from "./canvas.js";
-import { state, onDeal, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed } from "./state.js";
+import { state, onDeal, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc } from "./state.js";
 import { drawPopup } from "./popups.js";
 import { drawAdmin } from "./admin.js";
 
@@ -84,6 +84,7 @@ function lineRows(line) {
   });
   if (line.free) rows.push({ label: "BOGO: already paid", price: "", deal: true });
   if (line.item.fake) rows.push({ label: "FAKE item, for training", price: "" });
+  if (line.item.misc) rows.push({ label: "MISC: not on the menu", price: "" });
   return rows;
 }
 
@@ -191,7 +192,8 @@ function draw() {
     const menuW = W - orderW - PAD * 3;
     const tabsH = tabsHeight();
     drawTabs(PAD, PAD, menuW);
-    drawItems(PAD, PAD + tabsH + PAD, menuW, H - tabsH - PAD * 3);
+    drawItems(PAD, PAD + tabsH + PAD, menuW, H - tabsH - PAD * 4 - 72);
+    button(PAD, H - PAD - 72, 220, 72, "MISC", openMisc, { fill: C.tab, px: 22, weight: "800" });
     drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
     if (state.popup) drawPopup(W, H, menuW);
   }

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMenu, parsePrice, parseTime } from "../web/menu.js";
 import { isScheduled, bogoSpecial, formatWhen } from "../web/specials.js";
-import { newLine, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
+import { typePennies, typeText } from "../web/entry.js";
+import { newLine, miscItem, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
 assert.deepEqual(menu.categories.map((c) => [c.name, c.row, !!c.fake]), [
@@ -129,5 +130,20 @@ assert.equal(linePennies(free), 0);
 setCount(free, 1, 2);
 assert.equal(linePennies(free), 100);
 assert.equal(orderPennies([paid, free]), 700);
+
+const typed = (keys, f, start) => keys.reduce(f, start);
+assert.equal(typed(["4", "5", "0"], typePennies, 0), 450);
+assert.equal(typed(["5", "00"], typePennies, 0), 500);
+assert.equal(typed(["4", "5", "0", "⌫"], typePennies, 0), 45);
+assert.equal(typed(["9", "9", "9", "9", "9", "9"], typePennies, 0), 99999);
+assert.equal(typed(["9", "9", "9", "9", "00"], typePennies, 0), 9999);
+assert.equal(typed(["0", "0"], typePennies, 0), 0);
+assert.equal(typed(["M", "A", "N", "G", "O", "SPACE", "SPACE", "S", "M", "O", "O", "T", "H", "I", "E"], typeText, ""), "Mango Smoothie");
+assert.equal(typed(["SPACE", "A", "⌫", "⌫"], typeText, ""), "");
+assert.equal(typed(Array(40).fill("X"), typeText, "").length, 30);
+const misc = newLine(miscItem(450, "  "), null);
+assert.equal(lineName(misc), "Misc");
+assert.equal(misc.item.price.text, "4.50");
+assert.equal(linePennies(newLine(miscItem(50, "Mango Smoothie"), null)), 50);
 
 console.log("menu and order tests: PASS");

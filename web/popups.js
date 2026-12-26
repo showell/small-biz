@@ -1,5 +1,7 @@
 import { C, PAD, text, rect, button, servedIcon, shade } from "./canvas.js";
-import { state, freePartner } from "./state.js";
+import { state, freePartner, addMisc } from "./state.js";
+import { typePennies, typeText } from "./entry.js";
+import { drawNumberPad, drawKeyboard, NUMBER_PAD_H, KEYBOARD_H } from "./keypads.js";
 import { lineName, linePennies, setCount, formatPennies } from "./order.js";
 import { formatTime } from "./specials.js";
 
@@ -148,7 +150,48 @@ function drawOwed(menuW, H) {
   button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK TO ORDER", close, { px: 22, weight: "800" });
 }
 
-const POPUPS = { confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed };
+function drawMiscPrice(menuW, H) {
+  const p = state.popup;
+  const ph = 100 + 84 + 20 + NUMBER_PAD_H + 28 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 640, ph);
+  text("Misc item: price", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  rect(px + 32, py + 100, pw - 64, 84, C.select, C.edge);
+  text(formatPennies(p.pennies), px + pw - 56, py + 142, { px: 48, weight: "800", align: "right" });
+  const padW = Math.min(420, pw - 64);
+  drawNumberPad(px + (pw - padW) / 2, py + 204, padW, (key) => { p.pennies = typePennies(p.pennies, key); });
+  const ready = p.pennies > 0;
+  const gap = 40;
+  const bw = (pw - 64 - 2 * gap) / 3;
+  const by = py + ph - 88 - 32;
+  button(px + 32, by, bw, 88, "CANCEL", close, { px: 20, weight: "800" });
+  button(px + 32 + bw + gap, by, bw, 88, "DESCRIBE", ready ? () => { p.step = "name"; } : null,
+    { color: ready ? C.ink : C.edge, px: 20, weight: "800" });
+  button(px + 32 + 2 * (bw + gap), by, bw, 88, "ADD IT", ready ? addMisc : null,
+    { fill: ready ? C.record : C.tab, color: ready ? "#fff" : C.muted, px: 20, weight: "800" });
+}
+
+function drawMiscName(menuW, H) {
+  const p = state.popup;
+  const ph = 100 + 72 + 24 + KEYBOARD_H + 28 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 820, ph);
+  text(`Misc item: ${formatPennies(p.pennies)}`, px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  rect(px + 32, py + 100, pw - 64, 72, C.select, C.edge);
+  text(p.name === "" ? "Describe it" : `${p.name}|`, px + 52, py + 136,
+    { px: 28, weight: "700", color: p.name === "" ? C.muted : C.ink, maxWidth: pw - 104 });
+  drawKeyboard(px + 32, py + 196, pw - 64, (key) => { p.name = typeText(p.name, key); });
+  const gap = 80;
+  const bw = (pw - 64 - gap) / 2;
+  const by = py + ph - 88 - 32;
+  button(px + 32, by, bw, 88, "BACK", () => { p.step = "price"; }, { px: 20, weight: "800" });
+  button(px + 32 + bw + gap, by, bw, 88, "ADD IT", addMisc, { fill: C.record, color: "#fff", px: 20, weight: "800" });
+}
+
+function drawMisc(menuW, H) {
+  if (state.popup.step === "price") drawMiscPrice(menuW, H);
+  else drawMiscName(menuW, H);
+}
+
+const POPUPS = { confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed, misc: drawMisc };
 
 export function drawPopup(W, H, menuW) {
   shade(W, H);

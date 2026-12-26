@@ -1,5 +1,5 @@
 import { isScheduled, bogoSpecial } from "./specials.js";
-import { newLine, lineName, linePennies, orderPennies, formatPennies } from "./order.js";
+import { newLine, miscItem, lineName, linePennies, orderPennies, formatPennies } from "./order.js";
 
 export const state = {
   menu: null, error: null, screen: "orders", category: 0,
@@ -86,6 +86,17 @@ export function askClear() {
   confirm("Clear the whole order?",
     `${count === 1 ? "1 item" : `${count} items`}, ${formatPennies(orderPennies(state.lines))}, will be thrown away.`,
     "I AM SURE, CLEAR IT!", clearOrder);
+}
+
+export function openMisc() {
+  state.popup = { kind: "misc", step: "price", pennies: 0, name: "" };
+}
+
+export function addMisc() {
+  const { pennies, name } = state.popup;
+  state.popup = null;
+  state.lines.push(newLine(miscItem(pennies, name), null));
+  state.selected = state.lines.length - 1;
 }
 
 export function openOwed() {
