@@ -13,10 +13,10 @@ CATEGORY HOUSE KRATOM TEA
 
 ## Lines
 
-- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE` or `ADD`.
+- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE`, `ADD`, or for a special, `SPECIAL`, `BOGO` or `WHEN`.
 - Blank lines are allowed anywhere. There is no other punctuation.
-- Keywords are all caps. `LARGE` would be a keyword, but "Large" can still be part of a name, so `ITEM Large Latte` is fine.
-- A word that is a keyword can't be part of a name.
+- Keywords are all caps, and only the leading word of a line is read as one, so `ITEM Large Latte` and `CATEGORY COFFEE TO GO` are fine.
+- `COSTS` and `EACH`, which come mid-line, can't be part of a name.
 
 ## Structure
 
@@ -48,6 +48,22 @@ CATEGORY HOUSE KRATOM TEA
 - A price has at most three digits before the dot, so nothing tops 999.99.
 - Inside the program a price is a whole number of pennies. It also keeps the text it was written with, because that text is what the receipt prints: `.50` prints as `.50`.
 - Totals are computed in pennies and printed with two decimals.
+
+## Specials
+
+```
+SPECIAL Tuesday Morning Tea
+  BOGO 12oz House Tea
+  BOGO 20oz House Tea
+  WHEN TUESDAY 7am TO 10am
+```
+
+- A `SPECIAL` takes 0 spaces, and its lines take 2. It needs at least one `BOGO` and one `WHEN`.
+- `BOGO` names a drink as the order prints it: the size, then the item (`12oz House Tea`), or the item alone when it has no sizes (`Kava Shell`). The name must match exactly one item on the menu.
+- Each `BOGO` line is a deal of its own: every second matching line in an order is free. The free drink's add-ons are still charged. A 12oz and a 20oz don't pair.
+- A line pairs once: when two specials name the same drink, the second never reuses a line the first paired.
+- `WHEN` takes one or more days (`MONDAY` to `SUNDAY`), then a time `TO` a time. Times are like `7am`, `12pm` or `5:30pm`. The start is included and the end isn't, so `7am TO 10am` ends at 9:59. A special can have several `WHEN` lines.
+- The device's clock decides whether a special is on. On the admin screen any cashier can turn a special on by hand, outside its window, until they put it back to its schedule.
 
 ## Refusals
 

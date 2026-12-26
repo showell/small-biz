@@ -8,12 +8,14 @@ The code here was written by AI coding agents (Claude), with human supervision.
 
 - `web/kava-shop.menu`: the menu, in the language described in [docs/MENU.md](docs/MENU.md).
 - `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
+  `web/specials.js`: when a special is on, and the discounts it gives an order.
 - `web/app.js`: the canvas UI. Categories and items are on the left. The running order
   is always on the right, so a cashier sees every line before recording the order. Popups
   sit over the menu side, so the order stays in view. Adding an item with add-ons, or
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
   any earlier line. CLEAR asks in a popup too; dangerous buttons are pink. A press
-  darkens its button at once and acts on release over it.
+  darkens its button at once and acts on release over it. ADMIN opens the specials
+  screen, where any cashier can turn a special on outside its window.
 - `main.go`: the server.
 
 Orders live in memory only, for one customer, until persistence is added.

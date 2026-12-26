@@ -1,9 +1,10 @@
 import { parseMenu } from "./menu.js";
+import { isScheduled, discounts, formatWhen, formatNow } from "./specials.js";
 import { newLine, lineName, basePrice, linePennies, orderPennies, setCount, formatPennies } from "./order.js";
 
 const canvas = document.getElementById("pos");
 const ctx = canvas.getContext("2d");
-const state = { menu: null, error: null, category: 0, lines: [], selected: -1, recorded: [], popup: null };
+const state = { menu: null, error: null, category: 0, lines: [], selected: -1, recorded: [], popup: null, screen: "orders", forced: new Set() };
 let hits = [];
 let menuW = 0;
 
@@ -11,7 +12,7 @@ const C = {
   bg: "#efebe2", panel: "#ffffff", ink: "#1d1d1d", muted: "#77736a", edge: "#c9c1b0",
   tab: "#ddd6c6", on: "#3a5a40", tile: "#f8f6f0", size: "#e4eedf", select: "#fff1b8",
   addOn: "#e8e2f3", addOnOn: "#5b3f8c", no: "#5f5a52", danger: "#8a1538", pink: "#f9c6d6", record: "#2f6f3e",
-  shade: "rgba(30, 26, 20, 0.45)",
+  shade: "rgba(30, 26, 20, 0.45)", deal: "#2f6f3e", dealBg: "#d8ecd9",
 };
 const PAD = 10;
 
@@ -54,6 +55,28 @@ function button(x, y, w, h, label, action, { fill = C.tile, color = C.ink, px = 
   if (action) hit(x, y, w, h, action);
 }
 
+function activeSpecials() {
+  const now = new Date();
+  return state.menu.specials.filter((s) => state.forced.has(s.name) || isScheduled(s, now));
+}
+
+function onDeal(item, size) {
+  return activeSpecials().some((s) => s.bogo.some((b) => b.item === item && b.size === size));
+}
+
+function orderDeals() {
+  return discounts(state.lines, activeSpecials());
+}
+
+function orderTotal() {
+  return orderDeals().reduce((sum, d) => sum - (d ? d.pennies : 0), orderPennies(state.lines));
+}
+
+function badge(x, y) {
+  rect(x - 54, y, 48, 22, C.deal);
+  text("BOGO", x - 30, y + 11, { px: 12, weight: "800", color: "#fff", align: "center" });
+}
+
 function addLine(item, size) {
   state.lines.push(newLine(item, size));
   chooseAddOns(state.lines.length - 1);
@@ -83,6 +106,7 @@ function drawTile(item, x, y, w, h) {
     rect(x, y, w, h, C.tile, C.edge);
     text(item.name, x + 12, y + h * 0.36, { px: 20, weight: "600", maxWidth: w - 24 });
     text(item.price.text, x + w - 12, y + h * 0.72, { px: 20, color: C.muted, align: "right" });
+    if (onDeal(item, null)) badge(x + w, y + 8);
     hit(x, y, w, h, () => addLine(item, null));
     return;
   }
@@ -97,6 +121,7 @@ function drawTile(item, x, y, w, h) {
     rect(sx, top, sw, sh, C.size, C.edge);
     text(size.name, sx + sw / 2, top + sh * 0.34, { px: 18, weight: "700", align: "center", maxWidth: sw - 8 });
     text(size.price.text, sx + sw / 2, top + sh * 0.72, { px: 17, color: C.muted, align: "center" });
+    if (onDeal(item, i)) badge(sx + sw, top - 11);
     hit(sx, top, sw, sh, () => addLine(item, i));
   });
 }
@@ -113,7 +138,7 @@ function drawItems(x, y, w, h) {
   });
 }
 
-function lineBlock(line) {
+function lineBlock(line, deal) {
   const rows = [{ label: lineName(line), price: basePrice(line).text, main: true }];
   line.item.addOns.forEach((a, i) => {
     const count = line.counts[i];
@@ -123,13 +148,14 @@ function lineBlock(line) {
       price: count > 1 ? formatPennies(a.price.pennies * count) : a.price.text,
     });
   });
+  if (deal) rows.push({ label: `BOGO: ${deal.name}`, price: `−${formatPennies(deal.pennies)}`, deal: true });
   return rows;
 }
 
 const RH = 28;
 
-function blockHeight(line) {
-  return lineBlock(line).length * RH + 10;
+function blockHeight(line, deal) {
+  return lineBlock(line, deal).length * RH + 10;
 }
 
 
@@ -160,7 +186,8 @@ function drawOrder(x, y, w, h) {
   if (count === 0) text("Tap an item to start the order", x + 16, y + 76, { px: 17, color: C.muted });
   const footH = 190;
   const top = y + 52;
-  const heights = state.lines.map(blockHeight);
+  const deals = orderDeals();
+  const heights = state.lines.map((line, i) => blockHeight(line, deals[i]));
   const { first, last } = visibleRange(heights, y + h - footH - top);
   let cy = top;
   if (first > 0) {
@@ -173,12 +200,13 @@ function drawOrder(x, y, w, h) {
     const on = i === state.selected;
     if (on) rect(x + 6, cy, w - 12, bh - 4, C.select);
     hit(x + 6, cy, w - 12, bh - 4, () => chooseAddOns(i));
-    const rows = lineBlock(line);
+    const rows = lineBlock(line, deals[i]);
     rows.forEach((r, j) => {
       const ry = cy + 4 + j * RH + RH / 2;
       const ix = r.main ? x + 16 : x + 34;
-      text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : "400", color: r.main ? C.ink : C.muted, maxWidth: w - 110 - (ix - x) });
-      text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, color: r.main ? C.ink : C.muted, align: "right" });
+      const color = r.deal ? C.deal : r.main ? C.ink : C.muted;
+      text(r.label, ix, ry, { px: r.main ? 19 : 16, weight: r.main ? "600" : r.deal ? "700" : "400", color, maxWidth: w - 110 - (ix - x) });
+      text(r.price, x + w - 16, ry, { px: r.main ? 19 : 16, weight: r.deal ? "700" : "400", color, align: "right" });
     });
     cy += bh;
   }
@@ -189,7 +217,7 @@ function drawOrder(x, y, w, h) {
   ctx.fillStyle = C.edge;
   ctx.fillRect(x + 10, fy, w - 20, 1);
   text("TOTAL", x + 16, fy + 32, { px: 20, weight: "700" });
-  text(formatPennies(orderPennies(state.lines)), x + w - 16, fy + 32, { px: 34, weight: "800", align: "right" });
+  text(formatPennies(orderTotal()), x + w - 16, fy + 32, { px: 34, weight: "800", align: "right" });
   const by = fy + 64;
   const bw = (w - 32 - 2 * PAD) / 3;
   const bh = 64;
@@ -202,6 +230,7 @@ function drawOrder(x, y, w, h) {
   const done = state.recorded.length;
   const sum = state.recorded.reduce((s, o) => s + o.pennies, 0);
   text(`Recorded: ${done} ${done === 1 ? "order" : "orders"}, ${formatPennies(sum)}`, x + 16, y + h - 32, { px: 16, color: C.muted });
+  button(x + w - 16 - 110, y + h - 54, 110, 44, "ADMIN", () => { state.screen = "admin"; }, { px: 16, weight: "700" });
 }
 
 function removeSelected() {
@@ -213,7 +242,7 @@ function askClear() {
   const count = state.lines.length;
   state.popup = {
     title: "Clear the whole order?",
-    body: `${count === 1 ? "1 item" : `${count} items`}, ${formatPennies(orderPennies(state.lines))}, will be thrown away.`,
+    body: `${count === 1 ? "1 item" : `${count} items`}, ${formatPennies(orderTotal())}, will be thrown away.`,
     choices: [
       { label: "NEVER MIND", action: () => {} },
       { label: "I AM SURE, CLEAR IT!", action: clearOrder, danger: true },
@@ -305,8 +334,39 @@ function clearOrder() {
 }
 
 function recordOrder() {
-  state.recorded.push({ lines: state.lines, pennies: orderPennies(state.lines), at: new Date() });
+  state.recorded.push({ lines: state.lines, deals: orderDeals(), pennies: orderTotal(), at: new Date() });
   clearOrder();
+}
+
+function drawAdmin(W, H) {
+  const now = new Date();
+  text("SPECIALS", PAD * 3, 46, { px: 30, weight: "800" });
+  text(`Now: ${formatNow(now)}`, PAD * 3, 84, { px: 18, color: C.muted });
+  button(W - PAD * 3 - 280, 20, 280, 72, "BACK TO ORDERS", () => { state.screen = "orders"; },
+    { fill: C.record, color: "#fff", px: 20, weight: "800" });
+  const cardH = 136;
+  state.menu.specials.forEach((s, i) => {
+    const cx = PAD * 3;
+    const cy = 120 + i * (cardH + 20);
+    const cw = W - PAD * 6;
+    const forced = state.forced.has(s.name);
+    const scheduled = isScheduled(s, now);
+    rect(cx, cy, cw, cardH, C.panel, C.edge);
+    text(s.name, cx + 24, cy + 34, { px: 24, weight: "800", maxWidth: cw - 420 });
+    text(`Buy one, get one free: ${s.bogo.map((b) => b.name).join(", ")}`, cx + 24, cy + 72, { px: 18, maxWidth: cw - 420 });
+    text(`Schedule: ${s.when.map(formatWhen).join("; ")}`, cx + 24, cy + 104, { px: 18, color: C.muted, maxWidth: cw - 420 });
+    const status = forced ? "turned on by hand" : scheduled ? "by schedule" : "";
+    const sx = cx + cw - 380;
+    rect(sx, cy + 20, 140, 40, forced || scheduled ? C.dealBg : C.tab);
+    text(forced || scheduled ? "ON" : "OFF", sx + 70, cy + 40, { px: 18, weight: "800", align: "center", color: forced || scheduled ? C.deal : C.muted });
+    text(status, sx + 70, cy + 84, { px: 14, color: C.muted, align: "center", maxWidth: 160 });
+    const bx = cx + cw - 24 - 200;
+    if (forced) {
+      button(bx, cy + 28, 200, 80, "BACK TO SCHEDULE", () => state.forced.delete(s.name), { px: 17, weight: "800" });
+    } else if (!scheduled) {
+      button(bx, cy + 28, 200, 80, "TURN ON NOW", () => state.forced.add(s.name), { fill: C.record, color: "#fff", px: 18, weight: "800" });
+    }
+  });
 }
 
 function draw() {
@@ -329,6 +389,11 @@ function draw() {
     return;
   }
   if (!state.menu) return;
+  if (state.screen === "admin") {
+    drawAdmin(W, H);
+    drawPressed();
+    return;
+  }
   const orderW = Math.max(320, Math.round(W * 0.34));
   const mw = W - orderW - PAD * 3;
   menuW = mw;
@@ -396,6 +461,7 @@ canvas.addEventListener("pointerup", (e) => {
 });
 canvas.addEventListener("pointercancel", release);
 window.addEventListener("resize", draw);
+setInterval(() => { if (!press.key) draw(); }, 30000);
 
 fetch("kava-shop.menu", { cache: "no-store" })
   .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))

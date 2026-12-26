@@ -31,3 +31,12 @@ CATEGORY SODAS
   ITEM Mexican Coke COSTS 3.50
   ITEM Ginger Beer COSTS 3.50
   ITEM Sparkling Water COSTS 2
+
+SPECIAL Tuesday Morning Tea
+  BOGO 12oz House Tea
+  BOGO 20oz House Tea
+  WHEN TUESDAY 7am TO 10am
+
+SPECIAL Weekday Happy Hour
+  BOGO Kava Shell
+  WHEN MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY 4pm TO 6pm

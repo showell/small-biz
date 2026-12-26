@@ -1,4 +1,5 @@
-const KEYWORDS = new Set(["CATEGORY", "ITEM", "SIZE", "ADD", "COSTS", "EACH"]);
+const INLINE = new Set(["COSTS", "EACH"]);
+const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 export class MenuError extends Error {
   constructor(line, message) {
@@ -19,7 +20,7 @@ export function parsePrice(text, n) {
 
 function readName(words, n, what) {
   if (words.length === 0) throw new MenuError(n, `${what} needs a name`);
-  const keyword = words.find((w) => KEYWORDS.has(w));
+  const keyword = words.find((w) => INLINE.has(w));
   if (keyword) throw new MenuError(n, `${keyword} is a keyword and can't be part of a name`);
   return words.join(" ");
 }
@@ -48,10 +49,48 @@ function checkUnique(list, name, n, what) {
   if (list.some((x) => x.name === name)) throw new MenuError(n, `${what} "${name}" appears twice`);
 }
 
+export function parseTime(text, n) {
+  const m = /^(\d{1,2})(?::(\d\d))?(am|pm)$/.exec(text);
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12 || Number(m[2] || "0") > 59) {
+    throw new MenuError(n, `"${text}" is not a time like 7am or 5:30pm`);
+  }
+  return (Number(m[1]) % 12 + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] || "0");
+}
+
+function readWhen(words, n) {
+  const to = words.indexOf("TO");
+  if (to < 2 || to !== words.length - 2) throw new MenuError(n, "WHEN takes days, then a time TO a time: WHEN TUESDAY 7am TO 10am");
+  const days = words.slice(0, to - 1).map((d) => {
+    if (!DAYS.includes(d)) throw new MenuError(n, `"${d}" is not a day; days are ${DAYS.join(", ")}`);
+    return DAYS.indexOf(d);
+  });
+  const from = parseTime(words[to - 1], n);
+  const until = parseTime(words[to + 1], n);
+  if (from >= until) throw new MenuError(n, `${words[to - 1]} TO ${words[to + 1]} ends before it starts`);
+  return { days, from, to: until };
+}
+
+function resolveTarget(categories, name, n) {
+  const found = [];
+  for (const category of categories) {
+    for (const item of category.items) {
+      if (item.sizes.length === 0 && item.name === name) found.push({ item, size: null });
+      item.sizes.forEach((s, i) => {
+        if (`${s.name} ${item.name}` === name) found.push({ item, size: i });
+      });
+    }
+  }
+  if (found.length === 0) throw new MenuError(n, `no item is called "${name}"`);
+  if (found.length > 1) throw new MenuError(n, `"${name}" names items in more than one category`);
+  return found[0];
+}
+
 export function parseMenu(text) {
   const categories = [];
+  const specials = [];
   let category = null;
   let item = null;
+  let special = null;
 
   function closeItem() {
     if (!item) return;
@@ -62,7 +101,15 @@ export function parseMenu(text) {
     item = null;
   }
 
+  function closeSpecial() {
+    if (!special) return;
+    if (special.bogo.length === 0) throw new MenuError(special.line, `SPECIAL ${special.name} needs a BOGO line`);
+    if (special.when.length === 0) throw new MenuError(special.line, `SPECIAL ${special.name} needs a WHEN line`);
+    special = null;
+  }
+
   function closeCategory() {
+    closeSpecial();
     closeItem();
     if (category && category.items.length === 0) {
       throw new MenuError(category.line, `CATEGORY ${category.name} has no ITEM`);
@@ -77,7 +124,25 @@ export function parseMenu(text) {
     if (line.includes("\t")) throw new MenuError(n, "indent with spaces, not tabs");
     const indent = line.length - line.trimStart().length;
     const [keyword, ...words] = line.trim().split(/ +/);
-    if (keyword === "CATEGORY") {
+    if (special && keyword !== "SPECIAL" && keyword !== "CATEGORY") {
+      checkIndent(n, keyword, indent, 2, "under SPECIAL");
+      if (keyword === "BOGO") {
+        const name = readName(words, n, keyword);
+        if (special.bogo.some((b) => b.name === name)) throw new MenuError(n, `BOGO "${name}" appears twice`);
+        special.bogo.push({ name, line: n });
+      } else if (keyword === "WHEN") {
+        special.when.push(readWhen(words, n));
+      } else {
+        throw new MenuError(n, `under SPECIAL a line starts with BOGO or WHEN, not "${keyword}"`);
+      }
+    } else if (keyword === "SPECIAL") {
+      checkIndent(n, keyword, indent, 0, "at the top");
+      closeCategory();
+      const name = readName(words, n, keyword);
+      checkUnique(specials, name, n, "SPECIAL");
+      special = { name, line: n, bogo: [], when: [] };
+      specials.push(special);
+    } else if (keyword === "CATEGORY") {
       checkIndent(n, keyword, indent, 0, "at the top");
       closeCategory();
       const name = readName(words, n, keyword);
@@ -117,13 +182,17 @@ export function parseMenu(text) {
         item.addOns.push({ name, price, each });
       }
     } else {
-      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE or ADD, not "${keyword}"`);
+      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE, ADD or SPECIAL, not "${keyword}"`);
     }
   });
   closeCategory();
   if (categories.length === 0) throw new MenuError(1, "the menu has no CATEGORY");
-  return { categories: categories.map(({ name, items }) => ({
-    name,
-    items: items.map(({ name, price, sizes, addOns }) => ({ name, price, sizes, addOns })),
-  })) };
+  return {
+    categories: categories.map(({ name, items }) => ({ name, items })),
+    specials: specials.map(({ name, bogo, when }) => ({
+      name,
+      when,
+      bogo: bogo.map((b) => ({ name: b.name, ...resolveTarget(categories, b.name, b.line) })),
+    })),
+  };
 }

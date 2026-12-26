@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseMenu, parsePrice } from "../web/menu.js";
+import { parseMenu, parsePrice, parseTime } from "../web/menu.js";
+import { isScheduled, discounts, formatWhen } from "../web/specials.js";
 import { newLine, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
@@ -38,7 +39,15 @@ const refused = [
   ["CATEGORY A\n  ITEM B COSTS\n", 2, "needs a price"],
   ["CATEGORY A\n  ITEM B COSTS 3\n  thing\n", 3, "starts with CATEGORY"],
   ["CATEGORY A\n\tITEM B COSTS 3\n", 2, "tabs"],
-  ["CATEGORY A\n  ITEM SIZE COSTS 3\n", 2, "keyword"],
+  ["CATEGORY A\n  ITEM Big EACH COSTS 3\n", 2, "keyword"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n", 3, "needs a WHEN"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  WHEN MONDAY 7am TO 9am\n", 3, "needs a BOGO"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO C\n  WHEN MONDAY 7am TO 9am\n", 4, "no item is called"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN FUNDAY 7am TO 9am\n", 5, "not a day"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 10am TO 9am\n", 5, "ends before"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 7 TO 9am\n", 5, "not a time"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  ITEM C COSTS 3\n", 5, "BOGO or WHEN"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nCATEGORY C\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 7am TO 9am\n", 6, "more than one category"],
   ["CATEGORY A\n  ITEM B COSTS 6.5\n", 2, "two decimal"],
   ["  ITEM B COSTS 3\n", 1, "needs a CATEGORY"],
 ];
@@ -60,5 +69,30 @@ setCount(line, 1, -1);
 assert.deepEqual(line.counts, [0, 0]);
 assert.equal(orderPennies([line, newLine(colada, null)]), 800 + 900);
 assert.deepEqual([5, 50, 600, 1825, 99999].map(formatPennies), ["0.05", "0.50", "6.00", "18.25", "999.99"]);
+
+assert.equal(parseMenu("CATEGORY COFFEE TO GO\n  ITEM Latte COSTS 5\n").categories[0].name, "COFFEE TO GO");
+assert.deepEqual(["12am", "7am", "12pm", "5:30pm", "11:59pm"].map((t) => parseTime(t, 1)), [0, 420, 720, 1050, 1439]);
+
+const [tuesday, happy] = menu.specials;
+assert.equal(tuesday.name, "Tuesday Morning Tea");
+assert.deepEqual(tuesday.bogo.map((b) => [b.name, b.item.name, b.size]), [["12oz House Tea", "House Tea", 0], ["20oz House Tea", "House Tea", 1]]);
+assert.equal(formatWhen(tuesday.when[0]), "Tuesday 7am to 10am");
+assert.equal(formatWhen(happy.when[0]), "Monday, Tuesday, Wednesday, Thursday, Friday 4pm to 6pm");
+assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 7, 0)), true);
+assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 9, 59)), true);
+assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 10, 0)), false);
+assert.equal(isScheduled(tuesday, new Date(2026, 11, 29, 6, 59)), false);
+assert.equal(isScheduled(tuesday, new Date(2026, 11, 30, 8, 0)), false);
+
+const small = () => newLine(tea, 0);
+const large = () => newLine(tea, 1);
+const withShot = small();
+setCount(withShot, 1, 2);
+const bogoLines = [small(), large(), withShot, large(), small(), newLine(colada, null)];
+const d = discounts(bogoLines, [tuesday]);
+assert.deepEqual(d.map((x) => x && x.pennies), [null, null, 600, 800, null, null]);
+assert.equal(d[2].name, "Tuesday Morning Tea");
+assert.deepEqual(discounts(bogoLines, []), bogoLines.map(() => null));
+assert.deepEqual(discounts(bogoLines, [tuesday, tuesday]).map((x) => x && x.pennies), [null, null, 600, 800, null, null]);
 
 console.log("menu and order tests: PASS");
