@@ -27,6 +27,13 @@ const gallon = menu.categories[5].items[0];
 assert.deepEqual(gallon.sizes.map((s) => [s.name, s.note]), [["1/2 Gallon", "64 oz"], ["Gallon", "128 oz"]]);
 assert.deepEqual(gallon.choices, [["Red", "Green", "White"]]);
 assert.deepEqual(menu.categories.filter((c) => c.items.some((x) => x.fake)).map((c) => c.name), ["SNACKS"]);
+assert.deepEqual(menu.people.staff.map((s) => [s.name, s.pin, s.owner]), [
+  ["Amber", "1234", true], ["John", "1234", true],
+  ["Gloria", "1234", false], ["Josie", "1234", false], ["Maddy", "1234", false], ["Steve", "1234", false]]);
+assert.deepEqual(menu.people.regulars, ["Ashley", "Brian", "Dave", "Donnie", "Greg", "Jackson", "Josh", "Mike", "Sue", "Tristan", "Zach"]);
+assert.deepEqual(parseMenu("CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 7am TO 9am\nSTAFF Mary Ann PIN 0042\nREGULAR Al\n").people,
+  { staff: [{ name: "Mary Ann", pin: "0042", owner: false }], regulars: ["Al"] });
+assert.deepEqual(parseMenu("CATEGORY A\n  ITEM B COSTS 3\n").people, { staff: [], regulars: [] });
 const colada = parseMenu("CATEGORY A\n  ITEM Colada COSTS 9.00\n    ADD Extra Coconut COSTS .50\n").categories[0].items[0];
 assert.deepEqual(colada.addOns.map((a) => a.name), ["Extra Coconut"]);
 const fakeOne = parseMenu("CATEGORY A\n  FAKE ITEM B COSTS 1\n  ITEM C COSTS 2\n").categories[0].items;
@@ -81,6 +88,17 @@ const refused = [
   ["CATEGORY A\n  ITEM B COSTS 3\n/\n", 4, "ends the categories"],
   ["CATEGORY A\n  FAKE SIZE B COSTS 3\n", 2, "FAKE goes before"],
   ["CATEGORY A\n  ITEM B COSTS 3\n/ x\n", 3, "stands alone"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSTAFF Maddy\n", 3, "needs a PIN"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSTAFF Maddy PIN 123\n", 3, "not four digits"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSTAFF Maddy PIN 12345\n", 3, "not four digits"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nOWNER Amber PIN 12a4\n", 3, "not four digits"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nOWNER PIN 1234\n", 3, "needs a name"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSTAFF Steve PIN 1234\nREGULAR steve\n", 4, "already named on line 3"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nREGULAR Al\nREGULAR Al\n", 4, "already named on line 3"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nREGULAR Pin PIN\n", 3, "keyword"],
+  ["CATEGORY A\n  ITEM B COSTS 3\n  REGULAR Al\n", 3, "indented 2 spaces, but at the top it takes 0"],
+  ["CATEGORY A\n  ITEM B COSTS 3\nSPECIAL S\n  BOGO B\n  WHEN MONDAY 7am TO 9am\n  STAFF Al PIN 1234\n", 6, "indented 2 spaces, but at the top it takes 0"],
+  ["STAFF Al PIN 1234\n", 1, "no CATEGORY"],
 ];
 for (const [t, line, why] of refused) {
   assert.throws(() => parseMenu(t), (e) => e.line === line && e.message.includes(why), JSON.stringify(t));

@@ -13,10 +13,10 @@ CATEGORY HOUSE KRATOM TEA
 
 ## Lines
 
-- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE`, `ADD`, `CHOOSE`, or for a special, `SPECIAL`, `BOGO` or `WHEN`. `FAKE` may come before `CATEGORY` or `ITEM`, and a line holding only `/` breaks a list into rows.
+- Every line starts with a keyword: `CATEGORY`, `ITEM`, `SIZE`, `ADD`, `CHOOSE`; for a special, `SPECIAL`, `BOGO` or `WHEN`; for people, `OWNER`, `STAFF` or `REGULAR`. `FAKE` may come before `CATEGORY` or `ITEM`, and a line holding only `/` breaks a list into rows.
 - Blank lines are allowed anywhere. There is no other punctuation.
 - Keywords are all caps, and only the leading word of a line is read as one, so `ITEM Large Latte` and `CATEGORY COFFEE TO GO` are fine.
-- `COSTS` and `EACH`, which come mid-line, can't be part of a name.
+- `COSTS`, `EACH` and `PIN`, which come mid-line, can't be part of a name.
 
 ## Structure
 
@@ -94,6 +94,21 @@ SPECIAL Tuesday Morning Tea
 - Removing the paid drink removes its free one too. A free drink stays free if the special ends before it is served.
 - `WHEN` takes one or more days (`MONDAY` to `SUNDAY`), then a time `TO` a time. Times are like `7am`, `12pm` or `5:30pm`. The start is included and the end isn't, so `7am TO 10am` ends at 9:59. A special can have several `WHEN` lines.
 - The device's clock decides whether a special is on. On the admin screen any cashier can turn a special on by hand, outside its window, until they put it back to its schedule.
+
+## Staff and customers: `OWNER`, `STAFF` and `REGULAR`
+
+```
+OWNER Amber PIN 1234
+STAFF Maddy PIN 1234
+REGULAR Jackson
+```
+
+- These lines take 0 spaces. They may go between categories and specials; the shop's file keeps them at the end.
+- `OWNER` and `STAFF` name someone who clocks in at the till, with a PIN of exactly four digits. Owners clock in like staff; nothing is owner-only yet.
+- `REGULAR` names a regular customer. Staff and owners are customers too, so they're never listed as `REGULAR`.
+- A name appears once among all three, whatever its capitals.
+- Staff come only from this file: the till can't add one. A customer can be typed in at the till.
+- Every list of names on screen is alphabetized (Steve, 01-02: "Always alphabetize names when in doubt"), so the file's order doesn't matter; the shop's file is alphabetized anyway.
 
 ## Refusals
 

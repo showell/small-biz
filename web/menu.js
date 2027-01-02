@@ -1,4 +1,5 @@
-const INLINE = new Set(["COSTS", "EACH"]);
+const INLINE = new Set(["COSTS", "EACH", "PIN"]);
+const TOP = new Set(["SPECIAL", "CATEGORY", "OWNER", "STAFF", "REGULAR"]);
 const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 export class MenuError extends Error {
@@ -47,6 +48,11 @@ function checkIndent(n, keyword, indent, expected, where) {
 
 function checkUnique(list, name, n, what) {
   if (list.some((x) => x.name === name)) throw new MenuError(n, `${what} "${name}" appears twice`);
+}
+
+function checkPerson(people, name, n) {
+  const seen = people.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (seen) throw new MenuError(n, `${name} is already named on line ${seen.line}`);
 }
 
 export function parseTime(text, n) {
@@ -98,6 +104,8 @@ function readOptions(words, n) {
 export function parseMenu(text) {
   const categories = [];
   const specials = [];
+  const staff = [];
+  const regulars = [];
   let category = null;
   let item = null;
   let special = null;
@@ -150,7 +158,7 @@ export function parseMenu(text) {
       if (categories.length === 0) throw new MenuError(n, "a / goes between two categories");
       if (rowBreak) throw new MenuError(n, "two / lines in a row");
       rowBreak = true;
-    } else if (special && keyword !== "SPECIAL" && keyword !== "CATEGORY") {
+    } else if (special && !TOP.has(keyword)) {
       checkIndent(n, keyword, indent, 2, "under SPECIAL");
       if (keyword === "BOGO") {
         const name = readName(words, n, keyword);
@@ -239,8 +247,24 @@ export function parseMenu(text) {
           target.choices[target.choices.length - 1].push(option);
         }
       }
+    } else if (keyword === "OWNER" || keyword === "STAFF") {
+      checkIndent(n, keyword, indent, 0, "at the top");
+      closeCategory();
+      const at = words.indexOf("PIN");
+      if (at < 0) throw new MenuError(n, `${keyword} needs a PIN, as in ${keyword} Maddy PIN 1234`);
+      const name = readName(words.slice(0, at), n, keyword);
+      const pin = words.slice(at + 1).join(" ");
+      if (!/^\d{4}$/.test(pin)) throw new MenuError(n, `PIN "${pin}" is not four digits`);
+      checkPerson([...staff, ...regulars], name, n);
+      staff.push({ name, pin, owner: keyword === "OWNER", line: n });
+    } else if (keyword === "REGULAR") {
+      checkIndent(n, keyword, indent, 0, "at the top");
+      closeCategory();
+      const name = readName(words, n, keyword);
+      checkPerson([...staff, ...regulars], name, n);
+      regulars.push({ name, line: n });
     } else {
-      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE, ADD, CHOOSE, SPECIAL, FAKE or /, not "${keyword}"`);
+      throw new MenuError(n, `a line starts with CATEGORY, ITEM, SIZE, ADD, CHOOSE, SPECIAL, OWNER, STAFF, REGULAR, FAKE or /, not "${keyword}"`);
     }
   });
   closeCategory();
@@ -260,5 +284,9 @@ export function parseMenu(text) {
       when,
       bogo: bogo.map((b) => ({ name: b.name, ...resolveTarget(categories, b.name, b.line) })),
     })),
+    people: {
+      staff: staff.map(({ name, pin, owner }) => ({ name, pin, owner })),
+      regulars: regulars.map((r) => r.name),
+    },
   };
 }
