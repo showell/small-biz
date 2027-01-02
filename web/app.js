@@ -9,21 +9,25 @@ function tabRows() {
   return Math.max(...state.menu.categories.map((c) => c.row)) + 1;
 }
 
+function tabHeight() {
+  return tabRows() === 1 ? 52 : 42;
+}
+
 function tabsHeight() {
   const rows = tabRows();
-  return rows === 1 ? 64 : rows * 52 + (rows - 1) * 8;
+  return rows * tabHeight() + (rows - 1) * 8;
 }
 
 function drawTabs(x, y, w) {
   const rows = tabRows();
-  const th = rows === 1 ? 64 : 52;
+  const th = tabHeight();
   for (let r = 0; r < rows; r += 1) {
     const cats = state.menu.categories.map((cat, i) => ({ cat, i })).filter((c) => c.cat.row === r);
     const tw = (w - PAD * (cats.length - 1)) / cats.length;
     cats.forEach(({ cat, i }, k) => {
       const on = i === state.category;
       button(x + k * (tw + PAD), y + r * (th + 8), tw, th, cat.name, () => { state.category = i; },
-        { fill: on ? C.on : C.tab, color: on ? "#fff" : C.ink, px: 17, weight: "700" });
+        { fill: on ? C.on : C.tab, color: on ? "#fff" : C.ink, px: 15, weight: "700" });
     });
   }
 }
@@ -32,12 +36,12 @@ function drawSize(item, i, x, y, w, h) {
   const size = item.sizes[i];
   rect(x, y, w, h, C.size, C.edge);
   if (size.note) {
-    text(size.name, x + w / 2, y + h * 0.24, { px: 17, weight: "700", align: "center", maxWidth: w - 8 });
-    text(size.note, x + w / 2, y + h * 0.5, { px: 13, color: C.muted, align: "center", maxWidth: w - 8 });
-    text(size.price.text, x + w / 2, y + h * 0.77, { px: 16, color: C.muted, align: "center" });
+    text(size.name, x + w / 2, y + h * 0.24, { px: 15, weight: "700", align: "center", maxWidth: w - 8 });
+    text(size.note, x + w / 2, y + h * 0.5, { px: 12, color: C.muted, align: "center", maxWidth: w - 8 });
+    text(size.price.text, x + w / 2, y + h * 0.77, { px: 14, color: C.muted, align: "center" });
   } else {
-    text(size.name, x + w / 2, y + h * 0.34, { px: 18, weight: "700", align: "center", maxWidth: w - 8 });
-    text(size.price.text, x + w / 2, y + h * 0.72, { px: 17, color: C.muted, align: "center" });
+    text(size.name, x + w / 2, y + h * 0.34, { px: 16, weight: "700", align: "center", maxWidth: w - 8 });
+    text(size.price.text, x + w / 2, y + h * 0.72, { px: 15, color: C.muted, align: "center" });
   }
   if (onDeal(item, i)) pill("BOGO", C.deal, x + w, y - 11);
   hit(x, y, w, h, () => addLine(item, i));
@@ -46,14 +50,14 @@ function drawSize(item, i, x, y, w, h) {
 function drawTile(item, x, y, w, h) {
   rect(x, y, w, h, C.tile, C.edge);
   if (item.sizes.length === 0) {
-    text(item.name, x + 12, y + h * 0.36, { px: 20, weight: "600", maxWidth: w - 24 });
+    text(item.name, x + 12, y + h * 0.36, { px: 18, weight: "600", maxWidth: w - 24 });
     if (item.fake) pill("FAKE", C.fake, x + 64, y + h - 32);
-    text(item.price.text, x + w - 12, y + h * 0.72, { px: 20, color: C.muted, align: "right" });
+    text(item.price.text, x + w - 12, y + h * 0.72, { px: 18, color: C.muted, align: "right" });
     if (onDeal(item, null)) pill("BOGO", C.deal, x + w, y + 8);
     hit(x, y, w, h, () => addLine(item, null));
     return;
   }
-  text(item.name, x + 12, y + 22, { px: 20, weight: "600", maxWidth: w - (item.fake ? 84 : 24) });
+  text(item.name, x + 12, y + 22, { px: 18, weight: "600", maxWidth: w - (item.fake ? 84 : 24) });
   if (item.fake) pill("FAKE", C.fake, x + w - 4, y + 10);
   const n = item.sizes.length;
   const sw = (w - 16 - 6 * (n - 1)) / n;
