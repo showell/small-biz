@@ -5,7 +5,7 @@ import {
   state, onDeal, orderLines, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc,
   pickCustomer, clockOut, clockInOnLoad,
 } from "./state.js";
-import { drawPopup } from "./popups.js";
+import { drawPopup, popupTakesScreen } from "./popups.js";
 import { drawAdmin } from "./admin.js";
 
 function tabRows() {
@@ -213,11 +213,13 @@ function draw() {
   } else {
     const orderW = Math.max(320, Math.round(W * 0.34));
     const menuW = W - orderW - PAD * 3;
-    const tabsH = tabsHeight();
-    drawTabs(PAD, PAD, menuW);
-    drawItems(PAD, PAD + tabsH + PAD, menuW, H - tabsH - PAD * 4 - 72);
-    button(PAD, H - PAD - 72, 220, 72, "MISC", openMisc, { fill: C.tab, px: 22, weight: "800" });
-    drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
+    if (!popupTakesScreen()) {
+      const tabsH = tabsHeight();
+      drawTabs(PAD, PAD, menuW);
+      drawItems(PAD, PAD + tabsH + PAD, menuW, H - tabsH - PAD * 4 - 72);
+      button(PAD, H - PAD - 72, 220, 72, "MISC", openMisc, { fill: C.tab, px: 22, weight: "800" });
+      drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
+    }
     if (state.popup) drawPopup(W, H, menuW);
   }
   finishFrame(W, H);

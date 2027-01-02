@@ -14,8 +14,9 @@ Let the code speak for itself and keep docs light (Steve, 12-26).
 
 ## UI rules Steve set
 
+- Real estate, always (Steve, 01-02: "You should ALWAYS be thinking of real estate in this app. Every thing should be hidden or shown for a well-thought-out reason."). Each popup in `web/popups.js`'s POPUPS says whether it sits over the menu side or takes the screen.
 - Everything fits the screen it's on (Steve, 01-02: "You have to know the dimensions of the screen at all time"): a popup taller than the screen shrinks to fit, and a button off the screen shows a red bar naming the screen's size.
-- The running order is always in view, so popups sit over the menu side.
+- A popup about the current order sits over the menu side, so the order stays in view. Choosing a customer takes the whole screen, since the current order only distracts from it (Steve, 01-02); so does clocking in, since nobody can act until someone does.
 - A press shows on its button at once; the action fires on release.
 - Dangerous buttons are pink and confirm in a popup with well-spaced buttons (CLEAR, REMOVE).
 - Tapping an order line selects it; tapping the selected line opens its popup.

@@ -18,7 +18,8 @@ The code here was written by AI coding agents (Claude), with human supervision.
   hands the till to the next. Each order is one customer's, picked from the menu's
   regulars and staff or typed in; CUSTOMERS lists the open orders and starts a new one. Categories and items are on the left. The running order
   is always on the right, so a cashier sees every line before recording the order. Popups
-  sit over the menu side, so the order stays in view. Adding an item with add-ons, or
+  about the order sit over the menu side, so the order stays in view; choosing a customer
+  and clocking in take the whole screen. Adding an item with add-ons, or
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
   any earlier line. CLEAR and REMOVE ask in a popup too; dangerous buttons are pink.
   MISC, always visible, rings up an item that isn't on the menu: a price on the number pad,

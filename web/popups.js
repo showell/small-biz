@@ -8,10 +8,10 @@ import { drawNumberPad, drawKeyboard, NUMBER_PAD_H, KEYBOARD_H } from "./keypads
 import { lineName, linePennies, setCount, formatPennies } from "./order.js";
 import { formatTime } from "./specials.js";
 
-function frame(menuW, H, maxW, ph) {
+function frame(area, H, maxW, ph) {
   const s = Math.min(1, (H - 24) / ph);
-  const pw = Math.min(maxW, (menuW - 20) / s);
-  place(s, PAD + (menuW - pw * s) / 2, Math.max(12, (H - ph * s) / 2));
+  const pw = Math.min(maxW, (area.w - 20) / s);
+  place(s, area.x + (area.w - pw * s) / 2, Math.max(12, (H - ph * s) / 2));
   rect(0, 0, pw, ph, C.panel, C.edge);
   return { px: 0, py: 0, pw };
 }
@@ -20,10 +20,10 @@ function close() {
   state.popup = null;
 }
 
-function drawConfirm(menuW, H) {
+function drawConfirm(area, H) {
   const p = state.popup;
   const ph = 340;
-  const { px, py, pw } = frame(menuW, H, 640, ph);
+  const { px, py, pw } = frame(area, H, 640, ph);
   text(p.title, px + pw / 2, py + 64, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
   text(p.body, px + pw / 2, py + 120, { px: 20, color: C.muted, align: "center", maxWidth: pw - 48 });
   const gap = 80;
@@ -89,7 +89,7 @@ function drawChoices(line, x, y, w) {
   });
 }
 
-function drawAddOns(menuW, H) {
+function drawAddOns(area, H) {
   const line = state.popup.line;
   const addOns = line.item.addOns;
   const bogo = freePartner(line) !== null;
@@ -97,7 +97,7 @@ function drawAddOns(menuW, H) {
   const gap = 20;
   const rows = addOns.length + (line.free ? 1 : 0);
   const picksH = choiceRows(line.item).length * (PICK_H + PICK_GAP);
-  const { px, py, pw } = frame(menuW, H, 820, 124 + picksH + 88 + 28 + rows * (rowH + gap) + 12);
+  const { px, py, pw } = frame(area, H, 820, 124 + picksH + 88 + 28 + rows * (rowH + gap) + 12);
   text(line.free ? `Free ${lineName(line)}` : lineName(line), px + pw / 2, py + 46,
     { px: 30, weight: "800", align: "center", color: line.free ? C.deal : C.ink, maxWidth: pw - 48 });
   const total = formatPennies(linePennies(line));
@@ -129,13 +129,13 @@ function drawAddOns(menuW, H) {
   }
 }
 
-function drawOwed(menuW, H) {
+function drawOwed(area, H) {
   const rows = state.popup.rows;
   const rowH = 72;
   const gap = 16;
   const shown = rows.slice(0, 5);
   const ph = 120 + shown.length * (rowH + gap) + (rows.length > 5 ? 28 : 0) + 40 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 760, ph);
+  const { px, py, pw } = frame(area, H, 760, ph);
   text("Owed drinks", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   const left = rows.filter((r) => !r.line.served).length;
   text(left === 0 ? "All served" : left === 1 ? "1 drink to serve" : `${left} drinks to serve`,
@@ -156,10 +156,10 @@ function drawOwed(menuW, H) {
   button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK TO ORDER", close, { px: 22, weight: "800" });
 }
 
-function drawMiscPrice(menuW, H) {
+function drawMiscPrice(area, H) {
   const p = state.popup;
   const ph = 100 + 84 + 20 + NUMBER_PAD_H + 28 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 640, ph);
+  const { px, py, pw } = frame(area, H, 640, ph);
   text("Misc item: price", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   rect(px + 32, py + 100, pw - 64, 84, C.select, C.edge);
   text(formatPennies(p.pennies), px + pw - 56, py + 142, { px: 48, weight: "800", align: "right" });
@@ -176,10 +176,10 @@ function drawMiscPrice(menuW, H) {
     { fill: ready ? C.record : C.tab, color: ready ? "#fff" : C.muted, px: 20, weight: "800" });
 }
 
-function drawMiscName(menuW, H) {
+function drawMiscName(area, H) {
   const p = state.popup;
   const ph = 100 + 72 + 24 + KEYBOARD_H + 28 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 820, ph);
+  const { px, py, pw } = frame(area, H, 820, ph);
   text(`Misc item: ${formatPennies(p.pennies)}`, px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   rect(px + 32, py + 100, pw - 64, 72, C.select, C.edge);
   text(p.name === "" ? "Describe it" : `${p.name}|`, px + 52, py + 136,
@@ -192,9 +192,9 @@ function drawMiscName(menuW, H) {
   button(px + 32 + bw + gap, by, bw, 88, "ADD IT", addMisc, { fill: C.record, color: "#fff", px: 20, weight: "800" });
 }
 
-function drawMisc(menuW, H) {
-  if (state.popup.step === "price") drawMiscPrice(menuW, H);
-  else drawMiscName(menuW, H);
+function drawMisc(area, H) {
+  if (state.popup.step === "price") drawMiscPrice(area, H);
+  else drawMiscName(area, H);
 }
 
 function drawOpenOrder(o, x, y, w, h) {
@@ -205,19 +205,20 @@ function drawOpenOrder(o, x, y, w, h) {
   hit(x, y, w, h, () => startOrder(o.customer));
 }
 
-function drawPickNames(menuW, H) {
+function drawPickNames(area, H) {
   const open = [...state.open].sort((a, b) => byName(a.customer, b.customer));
   const openNames = new Set(open.map((o) => o.customer));
   const names = customers().filter((n) => !openNames.has(n));
-  const cols = Math.max(4, Math.ceil((open.length + names.length) / 7));
   const gap = 12;
+  const cols = Math.max(4, Math.floor((area.w - 84 + gap) / (170 + gap)));
   const openH = 64;
-  const nameH = 56;
   const openRows = Math.ceil(open.length / cols);
   const nameRows = Math.ceil(names.length / cols);
   const openBlock = open.length > 0 ? 36 + openRows * (openH + gap) + 8 : 0;
-  const ph = 100 + openBlock + 36 + nameRows * (nameH + gap) + 16 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 820, ph);
+  const fixed = 100 + openBlock + 36 + 16 + 88 + 32;
+  const nameH = Math.max(56, Math.min(80, (H - 24 - fixed) / Math.max(1, nameRows) - gap));
+  const ph = fixed + nameRows * (nameH + gap);
+  const { px, py, pw } = frame(area, H, Infinity, ph);
   text("Who is ordering?", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   const bw = (pw - 64 - gap * (cols - 1)) / cols;
   const cell = (i, top, h) => [px + 32 + (i % cols) * (bw + gap), top + Math.floor(i / cols) * (h + gap)];
@@ -242,10 +243,10 @@ function drawPickNames(menuW, H) {
   button(px + 32 + bw2 + gap2, by, bw2, 88, "SOMEONE NEW", () => { state.popup.step = "new"; }, { px: 20, weight: "800" });
 }
 
-function drawPickNew(menuW, H) {
+function drawPickNew(area, H) {
   const p = state.popup;
   const ph = 100 + 72 + 24 + KEYBOARD_H + 24 + 36 + 24 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 820, ph);
+  const { px, py, pw } = frame(area, H, 820, ph);
   text("New customer", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   rect(px + 32, py + 100, pw - 64, 72, C.select, C.edge);
   text(p.name === "" ? "Their name" : `${p.name}|`, px + 52, py + 136,
@@ -261,12 +262,12 @@ function drawPickNew(menuW, H) {
     { fill: ready ? C.record : C.tab, color: ready ? "#fff" : C.muted, px: 20, weight: "800" });
 }
 
-function drawPick(menuW, H) {
-  if (state.popup.step === "names") drawPickNames(menuW, H);
-  else drawPickNew(menuW, H);
+function drawPick(area, H) {
+  if (state.popup.step === "names") drawPickNames(area, H);
+  else drawPickNew(area, H);
 }
 
-function drawClockNames(menuW, H) {
+function drawClockNames(area, H) {
   const p = state.popup;
   const names = sortNames(state.menu.people.staff.map((s) => s.name));
   const cols = 3;
@@ -274,7 +275,7 @@ function drawClockNames(menuW, H) {
   const gap = 16;
   const rows = Math.ceil(names.length / cols);
   const ph = 116 + rows * (rowH + gap) + 24;
-  const { px, py, pw } = frame(menuW, H, 700, ph);
+  const { px, py, pw } = frame(area, H, 700, ph);
   text("Clock in", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   text(names.length > 0 ? "Tap your name" : "The menu names no OWNER or STAFF, so nobody can clock in",
     px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center", maxWidth: pw - 48 });
@@ -288,10 +289,10 @@ function drawClockNames(menuW, H) {
   });
 }
 
-function drawClockPin(menuW, H) {
+function drawClockPin(area, H) {
   const p = state.popup;
   const ph = 100 + 56 + 36 + NUMBER_PAD_H + 28 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 640, ph);
+  const { px, py, pw } = frame(area, H, 640, ph);
   text(`${p.member.name}, your PIN`, px + pw / 2, py + 50, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
   for (let k = 0; k < PIN_LENGTH; k += 1) {
     ctx.beginPath();
@@ -305,18 +306,27 @@ function drawClockPin(menuW, H) {
   button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK", () => { p.member = null; }, { px: 20, weight: "800" });
 }
 
-function drawClockIn(menuW, H) {
-  if (state.popup.member === null) drawClockNames(menuW, H);
-  else drawClockPin(menuW, H);
+function drawClockIn(area, H) {
+  if (state.popup.member === null) drawClockNames(area, H);
+  else drawClockPin(area, H);
 }
 
 const POPUPS = {
-  confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed, misc: drawMisc,
-  pick: drawPick, clockIn: drawClockIn,
+  confirm: { draw: drawConfirm, area: "menu" },
+  addOns: { draw: drawAddOns, area: "menu" },
+  owed: { draw: drawOwed, area: "menu" },
+  misc: { draw: drawMisc, area: "menu" },
+  pick: { draw: drawPick, area: "screen" },
+  clockIn: { draw: drawClockIn, area: "screen" },
 };
 
+export function popupTakesScreen() {
+  return state.popup !== null && POPUPS[state.popup.kind].area === "screen";
+}
+
 export function drawPopup(W, H, menuW) {
-  shade(W, H);
-  POPUPS[state.popup.kind](menuW, H);
+  const { draw, area } = POPUPS[state.popup.kind];
+  if (area === "menu") shade(W, H);
+  draw(area === "screen" ? { x: 0, w: W } : { x: PAD, w: menuW }, H);
   place(1, 0, 0);
 }
