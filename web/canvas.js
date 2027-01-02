@@ -11,6 +11,13 @@ export const C = {
 };
 
 let hits = [];
+let dpr = 1;
+let view = { s: 1, ox: 0, oy: 0 };
+
+export function place(s, ox, oy) {
+  view = { s, ox, oy };
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+}
 
 function font(px, weight) {
   return `${weight || "500"} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
@@ -42,7 +49,8 @@ export function rect(x, y, w, h, fill, stroke) {
 }
 
 export function hit(x, y, w, h, action, quiet) {
-  hits.push({ x, y, w, h, action, quiet });
+  const { s, ox, oy } = view;
+  hits.push({ x: ox + x * s, y: oy + y * s, w: w * s, h: h * s, action, quiet });
 }
 
 export function button(x, y, w, h, label, action, { fill = C.tile, color = C.ink, px = 18, weight } = {}) {
@@ -94,7 +102,7 @@ export function servedIcon(served, cx, cy) {
 }
 
 export function startFrame() {
-  const dpr = window.devicePixelRatio || 1;
+  dpr = window.devicePixelRatio || 1;
   const W = window.innerWidth;
   const H = window.innerHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
@@ -103,7 +111,7 @@ export function startFrame() {
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  place(1, 0, 0);
   hits = [];
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
@@ -124,7 +132,7 @@ function hitKey(h) {
   return `${h.x},${h.y},${h.w},${h.h}`;
 }
 
-export function drawPressed() {
+function drawPressed() {
   const h = hits.find((r) => hitKey(r) === press.key);
   if (!h || press.quiet) return;
   ctx.beginPath();
@@ -134,6 +142,28 @@ export function drawPressed() {
   ctx.strokeStyle = C.on;
   ctx.lineWidth = 3;
   ctx.stroke();
+}
+
+export function finishFrame(W, H) {
+  place(1, 0, 0);
+  drawPressed();
+  const off = hits.filter((h) => h.x < -0.5 || h.y < -0.5 || h.x + h.w > W + 0.5 || h.y + h.h > H + 0.5);
+  window.offScreen = off.length;
+  if (off.length > 0) {
+    ctx.fillStyle = C.danger;
+    ctx.fillRect(0, H - 28, W, 28);
+    text(`A button is off the screen at ${W}×${H}`, W / 2, H - 14, { px: 15, weight: "800", color: "#fff", align: "center" });
+  }
+}
+
+let reported = "";
+let reportTimer = 0;
+
+function reportViewport() {
+  const size = `${window.innerWidth}x${window.innerHeight}`;
+  if (size === reported) return;
+  reported = size;
+  fetch(`viewport?w=${window.innerWidth}&h=${window.innerHeight}`, { method: "POST" }).catch(() => {});
 }
 
 function hitAt(e) {
@@ -174,6 +204,11 @@ export function listen(draw) {
     pressTimer = setTimeout(release, wait);
   });
   canvas.addEventListener("pointercancel", release);
-  window.addEventListener("resize", draw);
+  window.addEventListener("resize", () => {
+    draw();
+    clearTimeout(reportTimer);
+    reportTimer = setTimeout(reportViewport, 1000);
+  });
+  reportViewport();
   setInterval(() => { if (!press.key) draw(); }, 30000);
 }

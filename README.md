@@ -40,4 +40,5 @@ The scripts are [Shale](https://github.com/showell/shale), run from the repo roo
 - `shale scripts/deploy.shale` runs the checks, builds the server into `live/` (not in
   git), and swaps it in on port 9302 (`port=` for another).
 - `shale scripts/screenshot.shale` shows the live page in headless Chromium, after
-  optional clicks, as a PNG under `live/shots/`.
+  optional clicks, as a PNG under `live/shots/`, at the size of the screen that last
+  loaded the page (the page reports it; the server keeps it in `live/viewport`).

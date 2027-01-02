@@ -1,6 +1,6 @@
 import { parseMenu } from "./menu.js";
 import { lineName, basePrice, orderPennies, itemCount, formatPennies } from "./order.js";
-import { ctx, C, PAD, text, rect, hit, button, pill, servedIcon, startFrame, drawPressed, listen } from "./canvas.js";
+import { ctx, C, PAD, text, rect, hit, button, pill, servedIcon, startFrame, finishFrame, listen } from "./canvas.js";
 import {
   state, onDeal, orderLines, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc,
   openCustomers, clockOut, clockInOnLoad,
@@ -220,7 +220,7 @@ function draw() {
     drawOrder(W - orderW - PAD, PAD, orderW, H - PAD * 2);
     if (state.popup) drawPopup(W, H, menuW);
   }
-  drawPressed();
+  finishFrame(W, H);
 }
 
 const CLOCKED_IN_ON_LOAD = "Steve";

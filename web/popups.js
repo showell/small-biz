@@ -1,4 +1,4 @@
-import { ctx, C, PAD, text, rect, hit, button, checkbox, servedIcon, shade } from "./canvas.js";
+import { ctx, C, PAD, text, rect, hit, button, checkbox, servedIcon, shade, place } from "./canvas.js";
 import {
   state, freePartner, addMisc, customers, pickCustomer, switchTo, startOrder, startNewCustomer, orderSummary, typeClockPin,
 } from "./state.js";
@@ -9,11 +9,11 @@ import { lineName, linePennies, setCount, formatPennies } from "./order.js";
 import { formatTime } from "./specials.js";
 
 function frame(menuW, H, maxW, ph) {
-  const pw = Math.min(maxW, menuW - 20);
-  const px = PAD + (menuW - pw) / 2;
-  const py = Math.max(12, (H - ph) / 2);
-  rect(px, py, pw, ph, C.panel, C.edge);
-  return { px, py, pw };
+  const s = Math.min(1, (H - 24) / ph);
+  const pw = Math.min(maxW, (menuW - 20) / s);
+  place(s, PAD + (menuW - pw * s) / 2, Math.max(12, (H - ph * s) / 2));
+  rect(0, 0, pw, ph, C.panel, C.edge);
+  return { px: 0, py: 0, pw };
 }
 
 function close() {
@@ -322,4 +322,5 @@ const POPUPS = {
 export function drawPopup(W, H, menuW) {
   shade(W, H);
   POPUPS[state.popup.kind](menuW, H);
+  place(1, 0, 0);
 }

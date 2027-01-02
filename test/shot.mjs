@@ -3,11 +3,12 @@ import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const [chrome, url, out, ...clicks] = process.argv.slice(2);
+const [chrome, url, out, size, ...clicks] = process.argv.slice(2);
+const [width, height] = size.split("x").map(Number);
 const port = 9333;
 const profile = mkdtempSync(join(tmpdir(), "small-biz-shot-"));
 const browser = spawn(chrome, ["--headless", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-  `--user-data-dir=${profile}`, "--window-size=1280,800", "about:blank"], { stdio: "ignore" });
+  `--user-data-dir=${profile}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function target() {
@@ -40,7 +41,7 @@ function send(method, params = {}) {
 }
 
 try {
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url });
   await sleep(1500);
   for (const c of clicks) {
@@ -52,7 +53,12 @@ try {
   }
   const shot = await send("Page.captureScreenshot", { format: "png" });
   writeFileSync(out, Buffer.from(shot.result.data, "base64"));
-  console.log(`wrote ${out} after ${clicks.length} clicks`);
+  console.log(`wrote ${out} at ${size} after ${clicks.length} clicks`);
+  const off = await send("Runtime.evaluate", { expression: "window.offScreen", returnByValue: true });
+  if (off.result.result.value > 0) {
+    console.log(`off screen: ${off.result.result.value} buttons at ${size}`);
+    process.exitCode = 1;
+  }
 } finally {
   ws.close();
   const exited = new Promise((r) => browser.once("exit", r));

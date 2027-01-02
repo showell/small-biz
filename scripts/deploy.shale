@@ -1,6 +1,7 @@
 -- deploy.shale: runs the checks, builds the server with web/ inside it, and
 -- swaps it in as a job on 0.0.0.0:<port>. The live folder is live/ (not in
--- git): live/bin/small-biz the server, live/server.log its log.
+-- git): live/bin/small-biz the server, live/server.log its log, and
+-- live/viewport the last screen size a page reported (screenshot.shale's).
 --
 --   shale scripts/deploy.shale
 --   ... port=9302
@@ -15,7 +16,7 @@ if exists(log .. ".job") and job_alive(log .. ".job") then
   job_wait(log .. ".job", {timeout_ms = 10000})
 end
 must(run({"mv", "live/bin/small-biz.new", "live/bin/small-biz"}, {timeout_ms = 10000, whole = 10000}))
-local job = job_start({real("live/bin/small-biz"), "-addr", "0.0.0.0:" .. port}, {log = log, keep_on_stop = true, want = "deploy: the small-biz server this deploy built"})
+local job = job_start({real("live/bin/small-biz"), "-addr", "0.0.0.0:" .. port, "-viewport", real("live") .. "/viewport"}, {log = log, keep_on_stop = true, want = "deploy: the small-biz server this deploy built"})
 local w = job_wait(job, {timeout_ms = 30000, contains = "listening"})
 if w.ended ~= "found" then fail("deploy: the server did not start: " .. json_write(w)) end
 local page = must(run({"curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:" .. port .. "/kava-shop.menu"}, {timeout_ms = 10000, whole = 1000}))

@@ -3,20 +3,31 @@
 -- the browser (Chrome for Testing's chrome-headless-shell, under the tools
 -- mount) over its DevTools socket, at 1280x800.
 --
+-- The page is sized as the screen that last reported itself to the live
+-- server (live/viewport; a page reports on load and on resize), else
+-- 1280x800, since a layout has to fit the screen it's on. The run fails
+-- when a button is off the screen.
+--
 --   shale scripts/screenshot.shale
 --   ... name=order clicks=206,162/134,755   clicks as x,y pairs, / between;
 --                                            x,y,hold presses without letting go;
 --                                            x,y,fast lets go and shoots at once
+--   ... size=1024x700                        another size than Steve's
 --   ... port=9302
 
 local CHROME = "tools:chrome-headless-shell-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell"
 local name = arg("name", "page")
 local clicks = arg("clicks", "")
 local port = arg("port", "9302")
+
+local size = arg("size", "")
+if size == "" and exists("live/viewport") then size = trim(read("live/viewport")) end
+if size == "" then size = "1280x800" end
+if re_find(size, "^[0-9]+x[0-9]+$") == nil then fail("screenshot: size=" .. size .. " is not like 1280x800") end
 if not exists(CHROME) then fail("screenshot: no browser at " .. CHROME) end
 mkdir("live/shots")
 local out = real("live/shots") .. "/" .. name .. ".png"
-local argv = {"node", "test/shot.mjs", real(CHROME), "http://127.0.0.1:" .. port .. "/", out}
+local argv = {"node", "test/shot.mjs", real(CHROME), "http://127.0.0.1:" .. port .. "/", out, size}
 if clicks ~= "" then
   for c in split(clicks, "/") do push(argv, c) end
 end
