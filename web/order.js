@@ -32,6 +32,10 @@ export function setCount(line, i, count) {
   line.counts[i] = Math.min(most, Math.max(0, count));
 }
 
+export function itemCount(count) {
+  return count === 1 ? "1 item" : `${count} items`;
+}
+
 export function formatPennies(pennies) {
   return `${Math.floor(pennies / 100)}.${String(pennies % 100).padStart(2, "0")}`;
 }

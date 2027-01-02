@@ -1,7 +1,10 @@
 import { parseMenu } from "./menu.js";
-import { lineName, basePrice, orderPennies, formatPennies } from "./order.js";
+import { lineName, basePrice, orderPennies, itemCount, formatPennies } from "./order.js";
 import { ctx, C, PAD, text, rect, hit, button, pill, servedIcon, startFrame, drawPressed, listen } from "./canvas.js";
-import { state, onDeal, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc } from "./state.js";
+import {
+  state, onDeal, orderLines, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc,
+  openCustomers, clockOut, clockInOnLoad,
+} from "./state.js";
 import { drawPopup } from "./popups.js";
 import { drawAdmin } from "./admin.js";
 
@@ -94,7 +97,7 @@ function lineRows(line) {
 
 const RH = 28;
 
-function visibleRange(heights, space) {
+function visibleRange(heights, space, selected) {
   const n = heights.length;
   let first = n;
   let used = 0;
@@ -102,8 +105,8 @@ function visibleRange(heights, space) {
     first -= 1;
     used += heights[first];
   }
-  if (state.selected < 0 || state.selected >= first) return { first, last: n };
-  first = state.selected;
+  if (selected < 0 || selected >= first) return { first, last: n };
+  first = selected;
   let last = first;
   used = RH;
   while (last < n && used + heights[last] <= space - (last < n - 1 ? RH : 0)) {
@@ -114,9 +117,9 @@ function visibleRange(heights, space) {
 }
 
 function drawLine(line, i, rows, x, y, w, h) {
-  if (i === state.selected) rect(x + 6, y, w - 12, h - 4, C.select);
-  const selected = i === state.selected;
-  hit(x + 6, y, w - 12, h - 4, () => (selected ? chooseAddOns(i) : (state.selected = i)), !selected);
+  const selected = i === state.order.selected;
+  if (selected) rect(x + 6, y, w - 12, h - 4, C.select);
+  hit(x + 6, y, w - 12, h - 4, () => (selected ? chooseAddOns(i) : (state.order.selected = i)), !selected);
   servedIcon(line.served, x + 30, y + 4 + RH / 2);
   hit(x + 6, y, 46, h - 4, () => { line.served = !line.served; });
   rows.forEach((r, j) => {
@@ -129,10 +132,10 @@ function drawLine(line, i, rows, x, y, w, h) {
 }
 
 function drawLines(x, top, w, bottom) {
-  const lines = state.lines;
+  const lines = orderLines();
   const rows = lines.map(lineRows);
   const heights = rows.map((r) => r.length * RH + 10);
-  const { first, last } = visibleRange(heights, bottom - top);
+  const { first, last } = visibleRange(heights, bottom - top, state.order ? state.order.selected : -1);
   let y = top;
   if (first > 0) {
     text(`↑ ${first} earlier ${first === 1 ? "line" : "lines"}`, x + 16, y + RH / 2, { px: 15, color: C.muted });
@@ -151,25 +154,40 @@ function drawLines(x, top, w, bottom) {
   if (later > 0) text(`↓ ${later} later ${later === 1 ? "line" : "lines"}`, x + 16, y + RH / 2, { px: 15, color: C.muted });
 }
 
+function drawClock(x, y, w) {
+  text(`Clocked in: ${state.staff ? state.staff.name : "nobody"}`, x + 16, y + 24, { px: 14, weight: "700", maxWidth: w - 160 });
+  button(x + w - 16 - 110, y + 10, 110, 28, "CLOCK OUT", state.staff ? clockOut : null, { px: 13, weight: "700" });
+  ctx.fillStyle = C.edge;
+  ctx.fillRect(x + 10, y + 46, w - 20, 1);
+}
+
 function drawOrder(x, y, w, h) {
   rect(x, y, w, h, C.panel, C.edge);
-  const count = state.lines.length;
-  text("ORDER", x + 16, y + 26, { px: 20, weight: "800" });
-  text(count === 1 ? "1 item" : `${count} items`, x + w - 16, y + 26, { px: 18, color: C.muted, align: "right" });
-  if (count === 0) text("Tap an item to start the order", x + 16, y + 76, { px: 17, color: C.muted });
+  drawClock(x, y, w);
+  const order = state.order;
+  const lines = orderLines();
+  const count = lines.length;
+  const open = state.open.length;
+  const cw = 150;
+  text(order ? `ORDER FOR ${order.customer.toUpperCase()}` : "ORDER", x + 16, y + 80, { px: 20, weight: "800", maxWidth: w - 32 - cw - PAD });
+  button(x + w - 16 - cw, y + 58, cw, 44, open ? `CUSTOMERS ${open}` : "CUSTOMERS", openCustomers, { px: 16, weight: "800" });
+  if (count === 0) {
+    text(order ? `Tap a drink for ${order.customer}` : "Tap a drink to start an order", x + 16, y + 136, { px: 17, color: C.muted, maxWidth: w - 32 });
+  }
   const fy = y + h - 190;
-  drawLines(x, y + 52, w, fy);
+  drawLines(x, y + 112, w, fy);
   ctx.fillStyle = C.edge;
   ctx.fillRect(x + 10, fy, w - 20, 1);
   text("TOTAL", x + 16, fy + 32, { px: 20, weight: "700" });
-  text(formatPennies(orderPennies(state.lines)), x + w - 16, fy + 32, { px: 34, weight: "800", align: "right" });
+  if (order) text(itemCount(count), x + 96, fy + 33, { px: 15, color: C.muted });
+  text(formatPennies(orderPennies(lines)), x + w - 16, fy + 32, { px: 34, weight: "800", align: "right" });
   const by = fy + 64;
   const bw = (w - 32 - 2 * PAD) / 3;
   const picked = selectedLine() !== null;
   button(x + 16, by, bw, 64, "REMOVE", picked ? askRemove : null,
     { fill: picked ? C.pink : C.tile, color: picked ? C.danger : C.edge, weight: "700" });
-  button(x + 16 + bw + PAD, by, bw, 64, "CLEAR", count ? askClear : null,
-    { fill: count ? C.pink : C.tile, color: count ? C.danger : C.edge, weight: "700" });
+  button(x + 16 + bw + PAD, by, bw, 64, "CLEAR", order ? askClear : null,
+    { fill: order ? C.pink : C.tile, color: order ? C.danger : C.edge, weight: "700" });
   button(x + 16 + 2 * (bw + PAD), by, bw, 64, "RECORD", count ? recordOrder : null,
     { fill: count ? C.record : C.tab, color: "#fff", weight: "800" });
   const done = state.recorded.length;
@@ -205,9 +223,14 @@ function draw() {
   drawPressed();
 }
 
+const CLOCKED_IN_ON_LOAD = "Steve";
+
 listen(draw);
 fetch("kava-shop.menu", { cache: "no-store" })
   .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
-  .then((t) => { state.menu = parseMenu(t); })
+  .then((t) => {
+    state.menu = parseMenu(t);
+    clockInOnLoad(CLOCKED_IN_ON_LOAD);
+  })
   .catch((e) => { state.error = e.message; })
   .finally(draw);

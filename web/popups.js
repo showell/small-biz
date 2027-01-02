@@ -1,6 +1,9 @@
-import { C, PAD, text, rect, button, servedIcon, shade } from "./canvas.js";
-import { state, freePartner, addMisc } from "./state.js";
-import { typePennies, typeText } from "./entry.js";
+import { ctx, C, PAD, text, rect, hit, button, checkbox, servedIcon, shade } from "./canvas.js";
+import {
+  state, freePartner, addMisc, customers, pickCustomer, switchTo, startOrder, startNewCustomer, orderSummary, typeClockPin,
+} from "./state.js";
+import { typePennies, typeText, PIN_LENGTH } from "./entry.js";
+import { byName, sortNames } from "./people.js";
 import { drawNumberPad, drawKeyboard, NUMBER_PAD_H, KEYBOARD_H } from "./keypads.js";
 import { lineName, linePennies, setCount, formatPennies } from "./order.js";
 import { formatTime } from "./specials.js";
@@ -141,7 +144,7 @@ function drawOwed(menuW, H) {
     const ry = py + 120 + i * (rowH + gap);
     servedIcon(r.line.served, px + 52, ry + rowH / 2);
     text(lineName(r.line), px + 84, ry + rowH * 0.34, { px: 22, weight: "700", maxWidth: pw - 360 });
-    text(`Order ${r.order}, ${formatTime(r.at.getHours() * 60 + r.at.getMinutes())}`, px + 84, ry + rowH * 0.74, { px: 16, color: C.muted });
+    text(`${r.customer}, ${formatTime(r.at.getHours() * 60 + r.at.getMinutes())}`, px + 84, ry + rowH * 0.74, { px: 16, color: C.muted });
     if (r.line.served) {
       text("DONE", px + pw - 32 - 100, ry + rowH / 2, { px: 22, weight: "800", color: C.deal, align: "center" });
     } else {
@@ -194,7 +197,127 @@ function drawMisc(menuW, H) {
   else drawMiscName(menuW, H);
 }
 
-const POPUPS = { confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed, misc: drawMisc };
+function drawCustomers(menuW, H) {
+  const open = [...state.open].sort((a, b) => byName(a.customer, b.customer));
+  const cols = 2;
+  const rowH = 76;
+  const gap = 14;
+  const rows = Math.ceil(open.length / cols);
+  const ph = 116 + rows * (rowH + gap) + 12 + 88 + 20 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 760, ph);
+  text("Customers", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  text(open.length === 0 ? "No open orders" : open.length === 1 ? "1 open order" : `${open.length} open orders`,
+    px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center" });
+  const bw = (pw - 64 - gap) / cols;
+  open.forEach((o, i) => {
+    const bx = px + 32 + (i % cols) * (bw + gap);
+    const by = py + 116 + Math.floor(i / cols) * (rowH + gap);
+    const on = o === state.order;
+    rect(bx, by, bw, rowH, on ? C.on : C.tile, C.edge);
+    text(o.customer, bx + 16, by + rowH * 0.36, { px: 22, weight: "700", color: on ? "#fff" : C.ink, maxWidth: bw - 32 });
+    text(orderSummary(o.lines), bx + 16, by + rowH * 0.72, { px: 16, color: on ? "#fff" : C.muted, maxWidth: bw - 32 });
+    hit(bx, by, bw, rowH, () => switchTo(o));
+  });
+  const by = py + ph - 32 - 88 - 20 - 88;
+  button(px + 32, by, pw - 64, 88, "NEW CUSTOMER", () => pickCustomer(), { fill: C.record, color: "#fff", px: 22, weight: "800" });
+  button(px + 32, by + 88 + 20, pw - 64, 88, "BACK", close, { px: 22, weight: "800" });
+}
+
+function drawPickNames(menuW, H) {
+  const names = customers();
+  const openNames = new Set(state.open.map((o) => o.customer));
+  const cols = Math.max(4, Math.ceil(names.length / 7));
+  const rowH = 56;
+  const gap = 12;
+  const rows = Math.ceil(names.length / cols);
+  const ph = 116 + rows * (rowH + gap) + 16 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 820, ph);
+  text("Who is ordering?", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  text(openNames.size > 0 ? "Yellow names have an open order" : "Tap a name", px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center" });
+  const bw = (pw - 64 - gap * (cols - 1)) / cols;
+  names.forEach((name, i) => {
+    button(px + 32 + (i % cols) * (bw + gap), py + 116 + Math.floor(i / cols) * (rowH + gap), bw, rowH, name, () => startOrder(name),
+      { fill: openNames.has(name) ? C.select : C.tile, px: 19, weight: "700" });
+  });
+  const gap2 = 80;
+  const bw2 = (pw - 64 - gap2) / 2;
+  const by = py + ph - 88 - 32;
+  button(px + 32, by, bw2, 88, "CANCEL", close, { px: 20, weight: "800" });
+  button(px + 32 + bw2 + gap2, by, bw2, 88, "SOMEONE NEW", () => { state.popup.step = "new"; }, { px: 20, weight: "800" });
+}
+
+function drawPickNew(menuW, H) {
+  const p = state.popup;
+  const ph = 100 + 72 + 24 + KEYBOARD_H + 24 + 36 + 24 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 820, ph);
+  text("New customer", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  rect(px + 32, py + 100, pw - 64, 72, C.select, C.edge);
+  text(p.name === "" ? "Their name" : `${p.name}|`, px + 52, py + 136,
+    { px: 28, weight: "700", color: p.name === "" ? C.muted : C.ink, maxWidth: pw - 104 });
+  drawKeyboard(px + 32, py + 196, pw - 64, (key) => { p.name = typeText(p.name, key); });
+  checkbox(px + 32, py + 196 + KEYBOARD_H + 24, p.regular, "regular customer", () => { p.regular = !p.regular; });
+  const ready = p.name.trim() !== "";
+  const gap = 80;
+  const bw = (pw - 64 - gap) / 2;
+  const by = py + ph - 88 - 32;
+  button(px + 32, by, bw, 88, "BACK", () => { p.step = "names"; }, { px: 20, weight: "800" });
+  button(px + 32 + bw + gap, by, bw, 88, "START ORDER", ready ? startNewCustomer : null,
+    { fill: ready ? C.record : C.tab, color: ready ? "#fff" : C.muted, px: 20, weight: "800" });
+}
+
+function drawPick(menuW, H) {
+  if (state.popup.step === "names") drawPickNames(menuW, H);
+  else drawPickNew(menuW, H);
+}
+
+function drawClockNames(menuW, H) {
+  const p = state.popup;
+  const names = sortNames(state.menu.people.staff.map((s) => s.name));
+  const cols = 3;
+  const rowH = 80;
+  const gap = 16;
+  const rows = Math.ceil(names.length / cols);
+  const ph = 116 + rows * (rowH + gap) + 24;
+  const { px, py, pw } = frame(menuW, H, 700, ph);
+  text("Clock in", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
+  text(names.length > 0 ? "Tap your name" : "The menu names no OWNER or STAFF, so nobody can clock in",
+    px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center", maxWidth: pw - 48 });
+  const bw = (pw - 64 - gap * (cols - 1)) / cols;
+  names.forEach((name, i) => {
+    button(px + 32 + (i % cols) * (bw + gap), py + 116 + Math.floor(i / cols) * (rowH + gap), bw, rowH, name, () => {
+      p.member = state.menu.people.staff.find((s) => s.name === name);
+      p.pin = "";
+      p.wrong = false;
+    }, { px: 22, weight: "700" });
+  });
+}
+
+function drawClockPin(menuW, H) {
+  const p = state.popup;
+  const ph = 100 + 56 + 36 + NUMBER_PAD_H + 28 + 88 + 32;
+  const { px, py, pw } = frame(menuW, H, 640, ph);
+  text(`${p.member.name}, your PIN`, px + pw / 2, py + 50, { px: 30, weight: "800", align: "center", maxWidth: pw - 48 });
+  for (let k = 0; k < PIN_LENGTH; k += 1) {
+    ctx.beginPath();
+    ctx.arc(px + pw / 2 + (k - (PIN_LENGTH - 1) / 2) * 44, py + 124, 12, 0, Math.PI * 2);
+    ctx.fillStyle = k < p.pin.length ? C.ink : C.tab;
+    ctx.fill();
+  }
+  if (p.wrong) text("Wrong PIN, try again", px + pw / 2, py + 170, { px: 18, weight: "700", color: C.danger, align: "center" });
+  const padW = Math.min(420, pw - 64);
+  drawNumberPad(px + (pw - padW) / 2, py + 192, padW, typeClockPin);
+  button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK", () => { p.member = null; }, { px: 20, weight: "800" });
+}
+
+function drawClockIn(menuW, H) {
+  if (state.popup.member === null) drawClockNames(menuW, H);
+  else drawClockPin(menuW, H);
+}
+
+const POPUPS = {
+  confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed, misc: drawMisc,
+  customers: drawCustomers, pick: drawPick, clockIn: drawClockIn,
+};
 
 export function drawPopup(W, H, menuW) {
   shade(W, H);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMenu, parsePrice, parseTime } from "../web/menu.js";
 import { isScheduled, bogoSpecial, formatWhen } from "../web/specials.js";
-import { typePennies, typeText } from "../web/entry.js";
+import { typePennies, typeText, typePin } from "../web/entry.js";
+import { sortNames, customerNames, findName } from "../web/people.js";
 import { newLine, miscItem, lineName, linePennies, orderPennies, setCount, formatPennies } from "../web/order.js";
 
 const menu = parseMenu(readFileSync(new URL("../web/kava-shop.menu", import.meta.url), "utf8"));
@@ -163,5 +164,17 @@ const misc = newLine(miscItem(450, "  "), null);
 assert.equal(lineName(misc), "Misc");
 assert.equal(misc.item.price.text, "4.50");
 assert.equal(linePennies(newLine(miscItem(50, "Mango Smoothie"), null)), 50);
+
+assert.equal(typed(["1", "2", "3", "4", "5"], typePin, ""), "1234");
+assert.equal(typed(["1", "00", "00"], typePin, ""), "1000");
+assert.equal(typed(["1", "2", "⌫", "⌫", "⌫"], typePin, ""), "");
+
+assert.deepEqual(sortNames(["zach", "Amber", "brian", "Al"]), ["Al", "Amber", "brian", "zach"]);
+const everyone = customerNames(menu.people, ["Bea"]);
+assert.deepEqual(everyone.slice(0, 5), ["Amber", "Ashley", "Bea", "Brian", "Dave"]);
+assert.equal(everyone.length, 6 + 11 + 1);
+assert.ok(everyone.includes("Steve") && everyone.includes("John"));
+assert.equal(findName(everyone, "  jackson "), "Jackson");
+assert.equal(findName(everyone, "Jack"), null);
 
 console.log("menu and order tests: PASS");

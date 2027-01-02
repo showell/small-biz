@@ -12,8 +12,11 @@ The code here was written by AI coding agents (Claude), with human supervision.
 - `web/menu.js`: that language's parser. `web/order.js`: an order's lines and prices.
   `web/specials.js`: when a special is on, and which special covers a drink.
 - `web/app.js`: the canvas UI, with `canvas.js` (drawing and touch), `state.js` (the
-  session and its actions), `popups.js`, `admin.js`, and `keypads.js` (the on-canvas
-  number pad and keyboard, whose typing rules are `entry.js`). Categories and items are on the left. The running order
+  session and its actions), `popups.js`, `admin.js`, `people.js` (sorting and matching
+  names), and `keypads.js` (the on-canvas number pad and keyboard, whose typing rules
+  are `entry.js`). A staff member clocks in with the PIN the menu gives them; CLOCK OUT
+  hands the till to the next. Each order is one customer's, picked from the menu's
+  regulars and staff or typed in; CUSTOMERS lists the open orders and starts a new one. Categories and items are on the left. The running order
   is always on the right, so a cashier sees every line before recording the order. Popups
   sit over the menu side, so the order stays in view. Adding an item with add-ons, or
   tapping a line in the order, opens its add-on popup, so a forgotten add-on goes onto
@@ -28,7 +31,7 @@ The code here was written by AI coding agents (Claude), with human supervision.
   tapped to switch; OWED lists the LATER drinks of recorded orders, each with SERVE IT.
 - `main.go`: the server.
 
-Orders live in memory only, for one customer, until persistence is added.
+Orders, open and recorded, live in memory only until persistence is added.
 
 The scripts are [Shale](https://github.com/showell/shale), run from the repo root:
 

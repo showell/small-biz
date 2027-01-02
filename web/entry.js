@@ -1,5 +1,11 @@
 export const MAX_PENNIES = 99999;
 export const MAX_TEXT = 30;
+export const PIN_LENGTH = 4;
+
+export function typePin(pin, key) {
+  if (key === "⌫") return pin.slice(0, -1);
+  return (pin + key).slice(0, PIN_LENGTH);
+}
 
 export function typePennies(pennies, key) {
   if (key === "⌫") return Math.floor(pennies / 10);

@@ -108,7 +108,7 @@ REGULAR Jackson
 - `REGULAR` names a regular customer. Staff and owners are customers too, so they're never listed as `REGULAR`.
 - A name appears once among all three, whatever its capitals.
 - Staff come only from this file: the till can't add one. A customer can be typed in at the till.
-- Every list of names on screen is alphabetized (Steve, 01-02: "Always alphabetize names when in doubt"), so the file's order doesn't matter; the shop's file is alphabetized anyway.
+- The till alphabetizes every list of names, so the file's order doesn't matter; the shop's file is alphabetized anyway.
 
 ## Refusals
 

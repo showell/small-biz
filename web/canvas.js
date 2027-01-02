@@ -51,6 +51,22 @@ export function button(x, y, w, h, label, action, { fill = C.tile, color = C.ink
   if (action) hit(x, y, w, h, action);
 }
 
+export function checkbox(x, y, on, label, action) {
+  rect(x, y, 36, 36, on ? C.on : C.panel, C.edge);
+  if (on) {
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x + 9, y + 18);
+    ctx.lineTo(x + 15, y + 25);
+    ctx.lineTo(x + 27, y + 11);
+    ctx.stroke();
+  }
+  text(label, x + 50, y + 18, { px: 20, weight: "600" });
+  hit(x - 8, y - 8, 66 + ctx.measureText(label).width, 52, action);
+}
+
 export function pill(label, fill, right, y) {
   rect(right - 52, y, 46, 22, fill);
   text(label, right - 29, y + 11, { px: 12, weight: "800", color: "#fff", align: "center" });
