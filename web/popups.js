@@ -133,26 +133,31 @@ function drawOwed(area, H) {
   const rows = state.popup.rows;
   const rowH = 72;
   const gap = 16;
-  const shown = rows.slice(0, 5);
-  const ph = 120 + shown.length * (rowH + gap) + (rows.length > 5 ? 28 : 0) + 40 + 88 + 32;
-  const { px, py, pw } = frame(area, H, 760, ph);
+  const cols = area.w >= 1100 ? 2 : 1;
+  const fit = Math.max(1, Math.floor((H - 24 - 120 - 28 - 40 - 88 - 32) / (rowH + gap)));
+  const shown = rows.slice(0, cols * fit);
+  const more = rows.length - shown.length;
+  const ph = 120 + Math.ceil(shown.length / cols) * (rowH + gap) + (more > 0 ? 28 : 0) + 40 + 88 + 32;
+  const { px, py, pw } = frame(area, H, cols === 2 ? Infinity : 760, ph);
   text("Owed drinks", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
   const left = rows.filter((r) => !r.line.served).length;
   text(left === 0 ? "All served" : left === 1 ? "1 drink to serve" : `${left} drinks to serve`,
     px + pw / 2, py + 92, { px: 18, color: C.muted, align: "center" });
+  const cw = (pw - 64 - (cols - 1) * 32) / cols;
   shown.forEach((r, i) => {
-    const ry = py + 120 + i * (rowH + gap);
-    servedIcon(r.line.served, px + 52, ry + rowH / 2);
-    text(lineName(r.line), px + 84, ry + rowH * 0.34, { px: 22, weight: "700", maxWidth: pw - 360 });
-    text(`${r.customer}, ${formatTime(r.at.getHours() * 60 + r.at.getMinutes())}`, px + 84, ry + rowH * 0.74, { px: 16, color: C.muted });
+    const cx = px + 32 + (i % cols) * (cw + 32);
+    const ry = py + 120 + Math.floor(i / cols) * (rowH + gap);
+    servedIcon(r.line.served, cx + 20, ry + rowH / 2);
+    text(lineName(r.line), cx + 52, ry + rowH * 0.34, { px: 22, weight: "700", maxWidth: cw - 272 });
+    text(`${r.customer}, ${formatTime(r.at.getHours() * 60 + r.at.getMinutes())}`, cx + 52, ry + rowH * 0.74, { px: 16, color: C.muted, maxWidth: cw - 272 });
     if (r.line.served) {
-      text("DONE", px + pw - 32 - 100, ry + rowH / 2, { px: 22, weight: "800", color: C.deal, align: "center" });
+      text("DONE", cx + cw - 100, ry + rowH / 2, { px: 22, weight: "800", color: C.deal, align: "center" });
     } else {
-      button(px + pw - 32 - 200, ry, 200, rowH, "SERVE IT", () => { r.line.served = true; },
+      button(cx + cw - 200, ry, 200, rowH, "SERVE IT", () => { r.line.served = true; },
         { fill: C.record, color: "#fff", px: 20, weight: "800" });
     }
   });
-  if (rows.length > 5) text(`and ${rows.length - 5} more`, px + 84, py + 120 + 5 * (rowH + gap) + 10, { px: 16, color: C.muted });
+  if (more > 0) text(`and ${more} more`, px + 84, py + 120 + Math.ceil(shown.length / cols) * (rowH + gap) + 10, { px: 16, color: C.muted });
   button(px + 32, py + ph - 88 - 32, pw - 64, 88, "BACK TO ORDER", close, { px: 22, weight: "800" });
 }
 
@@ -314,7 +319,7 @@ function drawClockIn(area, H) {
 const POPUPS = {
   confirm: { draw: drawConfirm, area: "menu" },
   addOns: { draw: drawAddOns, area: "menu" },
-  owed: { draw: drawOwed, area: "menu" },
+  owed: { draw: drawOwed, area: "screen" },
   misc: { draw: drawMisc, area: "menu" },
   pick: { draw: drawPick, area: "screen" },
   clockIn: { draw: drawClockIn, area: "screen" },
