@@ -128,17 +128,8 @@ export function customers() {
   return customerNames(state.menu.people, state.added);
 }
 
-export function openCustomers() {
-  state.popup = { kind: "customers" };
-}
-
 export function pickCustomer(then = null) {
   state.popup = { kind: "pick", step: "names", name: "", regular: false, then };
-}
-
-export function switchTo(order) {
-  state.popup = null;
-  state.order = order;
 }
 
 export function startOrder(name) {

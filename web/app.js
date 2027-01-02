@@ -3,7 +3,7 @@ import { lineName, basePrice, orderPennies, itemCount, formatPennies } from "./o
 import { ctx, C, PAD, text, rect, hit, button, pill, servedIcon, startFrame, finishFrame, listen } from "./canvas.js";
 import {
   state, onDeal, orderLines, selectedLine, owedLines, addLine, chooseAddOns, recordOrder, askRemove, askClear, openOwed, openMisc,
-  openCustomers, clockOut, clockInOnLoad,
+  pickCustomer, clockOut, clockInOnLoad,
 } from "./state.js";
 import { drawPopup } from "./popups.js";
 import { drawAdmin } from "./admin.js";
@@ -170,7 +170,7 @@ function drawOrder(x, y, w, h) {
   const open = state.open.length;
   const cw = 150;
   text(order ? `ORDER FOR ${order.customer.toUpperCase()}` : "ORDER", x + 16, y + 80, { px: 20, weight: "800", maxWidth: w - 32 - cw - PAD });
-  button(x + w - 16 - cw, y + 58, cw, 44, open ? `CUSTOMERS ${open}` : "CUSTOMERS", openCustomers, { px: 16, weight: "800" });
+  button(x + w - 16 - cw, y + 58, cw, 44, open ? `CUSTOMERS ${open}` : "CUSTOMERS", () => pickCustomer(), { px: 16, weight: "800" });
   if (count === 0) {
     text(order ? `Tap a drink for ${order.customer}` : "Tap a drink to start an order", x + 16, y + 136, { px: 17, color: C.muted, maxWidth: w - 32 });
   }

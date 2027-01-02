@@ -1,6 +1,6 @@
 import { ctx, C, PAD, text, rect, hit, button, checkbox, servedIcon, shade, place } from "./canvas.js";
 import {
-  state, freePartner, addMisc, customers, pickCustomer, switchTo, startOrder, startNewCustomer, orderSummary, typeClockPin,
+  state, freePartner, addMisc, customers, startOrder, startNewCustomer, orderSummary, typeClockPin,
 } from "./state.js";
 import { typePennies, typeText, PIN_LENGTH } from "./entry.js";
 import { byName, sortNames } from "./people.js";
@@ -197,47 +197,43 @@ function drawMisc(menuW, H) {
   else drawMiscName(menuW, H);
 }
 
-function drawCustomers(menuW, H) {
-  const open = [...state.open].sort((a, b) => byName(a.customer, b.customer));
-  const cols = 2;
-  const rowH = 76;
-  const gap = 14;
-  const rows = Math.ceil(open.length / cols);
-  const ph = 116 + rows * (rowH + gap) + 12 + 88 + 20 + 88 + 32;
-  const { px, py, pw } = frame(menuW, H, 760, ph);
-  text("Customers", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
-  text(open.length === 0 ? "No open orders" : open.length === 1 ? "1 open order" : `${open.length} open orders`,
-    px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center" });
-  const bw = (pw - 64 - gap) / cols;
-  open.forEach((o, i) => {
-    const bx = px + 32 + (i % cols) * (bw + gap);
-    const by = py + 116 + Math.floor(i / cols) * (rowH + gap);
-    const on = o === state.order;
-    rect(bx, by, bw, rowH, on ? C.on : C.tile, C.edge);
-    text(o.customer, bx + 16, by + rowH * 0.36, { px: 22, weight: "700", color: on ? "#fff" : C.ink, maxWidth: bw - 32 });
-    text(orderSummary(o.lines), bx + 16, by + rowH * 0.72, { px: 16, color: on ? "#fff" : C.muted, maxWidth: bw - 32 });
-    hit(bx, by, bw, rowH, () => switchTo(o));
-  });
-  const by = py + ph - 32 - 88 - 20 - 88;
-  button(px + 32, by, pw - 64, 88, "NEW CUSTOMER", () => pickCustomer(), { fill: C.record, color: "#fff", px: 22, weight: "800" });
-  button(px + 32, by + 88 + 20, pw - 64, 88, "BACK", close, { px: 22, weight: "800" });
+function drawOpenOrder(o, x, y, w, h) {
+  const on = o === state.order;
+  rect(x, y, w, h, on ? C.on : C.select, C.edge);
+  text(o.customer, x + w / 2, y + h * 0.36, { px: 19, weight: "700", align: "center", color: on ? "#fff" : C.ink, maxWidth: w - 16 });
+  text(orderSummary(o.lines), x + w / 2, y + h * 0.72, { px: 14, align: "center", color: on ? "#fff" : C.muted, maxWidth: w - 16 });
+  hit(x, y, w, h, () => startOrder(o.customer));
 }
 
 function drawPickNames(menuW, H) {
-  const names = customers();
-  const openNames = new Set(state.open.map((o) => o.customer));
-  const cols = Math.max(4, Math.ceil(names.length / 7));
-  const rowH = 56;
+  const open = [...state.open].sort((a, b) => byName(a.customer, b.customer));
+  const openNames = new Set(open.map((o) => o.customer));
+  const names = customers().filter((n) => !openNames.has(n));
+  const cols = Math.max(4, Math.ceil((open.length + names.length) / 7));
   const gap = 12;
-  const rows = Math.ceil(names.length / cols);
-  const ph = 116 + rows * (rowH + gap) + 16 + 88 + 32;
+  const openH = 64;
+  const nameH = 56;
+  const openRows = Math.ceil(open.length / cols);
+  const nameRows = Math.ceil(names.length / cols);
+  const openBlock = open.length > 0 ? 36 + openRows * (openH + gap) + 8 : 0;
+  const ph = 100 + openBlock + 36 + nameRows * (nameH + gap) + 16 + 88 + 32;
   const { px, py, pw } = frame(menuW, H, 820, ph);
   text("Who is ordering?", px + pw / 2, py + 50, { px: 30, weight: "800", align: "center" });
-  text(openNames.size > 0 ? "Yellow names have an open order" : "Tap a name", px + pw / 2, py + 88, { px: 18, color: C.muted, align: "center" });
   const bw = (pw - 64 - gap * (cols - 1)) / cols;
+  const cell = (i, top, h) => [px + 32 + (i % cols) * (bw + gap), top + Math.floor(i / cols) * (h + gap)];
+  let y = py + 92;
+  if (open.length > 0) {
+    text("Open orders", px + 32, y + 12, { px: 16, weight: "700", color: C.muted });
+    open.forEach((o, i) => {
+      const [x, oy] = cell(i, y + 36, openH);
+      drawOpenOrder(o, x, oy, bw, openH);
+    });
+    y += openBlock;
+  }
+  text("Start an order", px + 32, y + 12, { px: 16, weight: "700", color: C.muted });
   names.forEach((name, i) => {
-    button(px + 32 + (i % cols) * (bw + gap), py + 116 + Math.floor(i / cols) * (rowH + gap), bw, rowH, name, () => startOrder(name),
-      { fill: openNames.has(name) ? C.select : C.tile, px: 19, weight: "700" });
+    const [x, ny] = cell(i, y + 36, nameH);
+    button(x, ny, bw, nameH, name, () => startOrder(name), { px: 19, weight: "700" });
   });
   const gap2 = 80;
   const bw2 = (pw - 64 - gap2) / 2;
@@ -316,7 +312,7 @@ function drawClockIn(menuW, H) {
 
 const POPUPS = {
   confirm: drawConfirm, addOns: drawAddOns, owed: drawOwed, misc: drawMisc,
-  customers: drawCustomers, pick: drawPick, clockIn: drawClockIn,
+  pick: drawPick, clockIn: drawClockIn,
 };
 
 export function drawPopup(W, H, menuW) {
